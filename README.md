@@ -107,6 +107,7 @@ A aplicação adota a **The Elm Architecture (TEA)**, modelando o sistema como u
 |---|---|
 | [Ratatui](https://ratatui.rs/) | Motor gráfico principal para renderização da TUI |
 | [color-eyre](https://github.com/eyre-rs/eyre/tree/master/color-eyre) | Tratamento e visualização aprimorada de erros em desenvolvimento |
+| [serde](https://serde.rs/) / [serde_json](https://github.com/serde-rs/json) | Serialização e desserialização dos dicionários no formato JSON |
 
 ### 4.3 Qualidade de Código
 
