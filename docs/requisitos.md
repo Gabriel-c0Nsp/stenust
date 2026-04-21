@@ -1,0 +1,126 @@
+# Stenust — Documento de Requisitos de Software
+
+**Versão:** 1.0
+
+**Status:** Rascunho
+
+---
+
+## 1. Visão Geral
+
+### 1.1 Descrição do Projeto
+
+Stenust é uma ferramenta de interface textual (TUI) desenvolvida em Rust para construção e gerenciamento de dicionários no formato JSON, voltada ao contexto da Estenotipia. O nome é um acrônimo de *Steno* + *Rust*, refletindo a tecnologia base e o domínio de aplicação.
+
+### 1.2 Motivação
+
+Dicionários estenográficos em potuguês exigem um processo cuidadoso de inserção de entradas, que inclui a cobertura de flexões verbais, pluralizações, detecção de conflitos e padronização de representações. A ausência de ferramentas especializadas (gratuitas) torna esse processo propenso a erros e pouco produtivo. O Stenust visa automatizar e guiar esse fluxo de trabalho de ponta a ponta.
+
+### 1.3 Escopo
+
+A ferramenta abrange:
+
+- Inserção interativa e guiada de entradas em dicionários JSON;
+- Geração de sugestões para flexões verbais e pluralizações;
+- Detecção e resolução de conflitos em tempo real;
+- Busca e filtragem de entradas por esteno ou por tradução;
+- Sugestão de estenos para novas palavras via algoritmos ou LLMs.
+
+---
+
+## 2. Requisitos Funcionais
+
+### RF-01 — Adição de Entrada no Dicionário
+
+| ID | Requisito |
+|---|---|
+| RF-01.1 | O sistema deve fornecer um campo de entrada de texto para inserção do esteno que representa a palavra desejada, com comportamento semelhante ao de editores modernos de linha de comando. |
+| RF-01.2 | O sistema deve exibir opções de categorização da palavra sendo adicionada (verbo, substantivo, adjetivo, etc.). |
+| RF-01.3 | Palavras categorizadas como verbos devem passar por um pipeline iterativo de inputs para cobertura de todas as flexões verbais relevantes. |
+| RF-01.4 | Todos os tipos de palavras devem receber sugestão automática de pluralização. |
+| RF-01.5 | A cada iteração sobre uma flexão verbal, o sistema deve apresentar uma entrada padrão sugerida tanto para o esteno quanto para a palavra, baseada no padrão definido pelo dicionário ativo. |
+| RF-01.6 | A cada nova inserção, o sistema deve realizar uma varredura completa do dicionário JSON em busca de conflitos, incluindo as flexões derivadas. |
+| RF-01.7 | O usuário deve poder alterar tanto a palavra sugerida quanto o esteno correspondente a qualquer flexão antes de confirmar a inserção. |
+| RF-01.8 | O usuário deve poder pular etapas de flexão individualmente por meio de botão ou atalho de teclado dedicado. |
+
+---
+
+### RF-02 — Resolução de Conflitos
+
+| ID | Requisito |
+|---|---|
+| RF-02.1 | A interface de resolução de conflitos deve ser clara, acessível e de fácil operação, mantendo consistência visual com o restante da aplicação. |
+| RF-02.2 | Conflitos detectados devem ser sinalizados ao usuário por meio de aviso visual destacado. |
+| RF-02.3 | O sistema deve indicar a linha exata do arquivo JSON onde o conflito ocorre. |
+| RF-02.4 | O usuário deve ter a opção de alterar a entrada base (esteno ou palavra), reiniciando o fluxo de adição para o item em conflito. |
+| RF-02.5 | O usuário deve poder modificar pontualmente a flexão ou o esteno da entrada que gerou o conflito sem reiniciar o processo completo. |
+| RF-02.6 | Em sistemas Unix/Linux/macOS, o usuário deve poder abrir o dicionário diretamente no editor definido pela variável de ambiente `$EDITOR`. Em sistemas Windows, o sistema deve exibir instruções para edição manual do arquivo. |
+| RF-02.7 | O sistema deve suportar resolução recursiva de conflitos, permitindo que a resolução de um conflito que gere novos conflitos seja tratada de forma aninhada e encadeada. |
+
+---
+
+### RF-03 — Filtragem e Busca no Dicionário
+
+| ID | Requisito |
+|---|---|
+| RF-03.1 | O sistema deve permitir busca de entradas pelo esteno. |
+| RF-03.2 | O sistema deve permitir busca de entradas pela palavra ou tradução. |
+
+---
+
+### RF-04 — Representação de Estenos
+
+| ID | Requisito |
+|---|---|
+| RF-04.1 | O sistema deve apresentar o esteno em sua forma canônica e em sua forma reduzida simultaneamente (ex.: substituição de `EU` por `I` conforme convenção adotada). |
+| RF-04.2 | O sistema deve sugerir estenos para novas palavras com base em algoritmos de sugestão e/ou integração com modelos de linguagem (LLMs). |
+
+---
+
+### RF-05 — Iteração sobre Dicionários Pré-existentes
+
+| ID | Requisito |
+|---|---|
+| RF-05.1 | O sistema deve suportar a iteração sobre entradas já existentes em dicionários previamente criados sem o auxílio da ferramenta, permitindo que o usuário aplique o fluxo padrão de adição retroativamente. |
+
+---
+
+## 3. Requisitos Não Funcionais
+
+| ID | Requisito |
+|---|---|
+| RNF-01 | A verificação de conflitos deve ser executada de forma incremental e reativa à medida que o usuário digita, sem necessidade de submissão explícita do formulário. |
+| RNF-02 | Os resultados de busca e filtragem devem ser atualizados dinamicamente conforme a entrada do usuário evolui, sem latência perceptível. |
+| RNF-03 | Todas as inserções no dicionário devem ser realizadas de forma transacional, garantindo que o arquivo JSON permaneça em estado consistente mesmo em caso de interrupção. |
+
+---
+
+## 4. Arquitetura
+
+### 4.1 Padrão Arquitetural
+
+A aplicação adota a **The Elm Architecture (TEA)**, modelando o sistema como uma Máquina de Estados Finitos (FSM). O fluxo de dados é unidirecional: eventos do usuário produzem mensagens, que atualizam o estado global da aplicação, que por sua vez dispara a re-renderização da interface.
+
+### 4.2 Dependências Principais
+
+| Biblioteca | Finalidade |
+|---|---|
+| [Ratatui](https://ratatui.rs/) | Motor gráfico principal para renderização da TUI |
+| [color-eyre](https://github.com/eyre-rs/eyre/tree/master/color-eyre) | Tratamento e visualização aprimorada de erros em desenvolvimento |
+
+### 4.3 Qualidade de Código
+
+- Cobertura completa por testes unitários e de integração é obrigatória para todos os módulos críticos da aplicação.
+
+---
+
+## 5. Glossário
+
+| Termo | Definição |
+|---|---|
+| **Esteno** | Sequência de teclas que representa uma palavra ou sílaba no sistema de estenotipia |
+| **Flexão verbal** | Variação morfológica de um verbo (tempo, modo, pessoa, número) |
+| **Conflito** | Situação em que um esteno já está mapeado para uma palavra diferente no dicionário |
+| **TUI** | *Text User Interface* — interface gráfica operada em terminal |
+| **TEA** | *The Elm Architecture* — padrão de arquitetura reativa com estado centralizado |
+| **FSM** | *Finite State Machine* — modelo computacional baseado em estados e transições definidos |
