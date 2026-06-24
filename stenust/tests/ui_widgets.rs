@@ -1,5 +1,6 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
+use stenust::app::model::Model;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::title_banner::TitleBanner;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
@@ -89,4 +90,30 @@ fn footer_shows_star_message_user_and_version() {
     assert!(row.contains("considere deixar uma estrela :)"));
     assert!(row.contains("Gabriel-c0Nsp"));
     assert!(row.contains(&format!("v{}", env!("CARGO_PKG_VERSION"))));
+}
+
+#[test]
+fn main_menu_screen_shows_title_menu_and_footer() {
+    let model = Model::default();
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::main_menu::render(&model, &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let dump: String = (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert!(dump.contains("███████╗"), "missing title art");
+    assert!(dump.contains("> adicionar"), "missing selected menu item");
+    assert!(dump.contains("adicione novas palavras ao dicionario"), "missing description");
+    assert!(dump.contains("Gabriel-c0Nsp"), "missing footer");
 }
