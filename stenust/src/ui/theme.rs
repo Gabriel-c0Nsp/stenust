@@ -8,6 +8,7 @@ pub struct Theme {
     pub normal: Style,
     pub footer: Style,
     pub link: Style,
+    pub conflict: Style,
 }
 
 impl Default for Theme {
@@ -21,6 +22,7 @@ impl Default for Theme {
             link: Style::new()
                 .fg(Color::Rgb(96, 165, 250))
                 .add_modifier(Modifier::UNDERLINED),
+            conflict: Style::new().fg(Color::Rgb(248, 113, 107)),
         }
     }
 }

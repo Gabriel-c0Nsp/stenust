@@ -1,3 +1,4 @@
+use crate::app::text_input::TextInput;
 use crate::domain::conflict::Conflict;
 use crate::domain::dictionary::Dictionary;
 use crate::domain::entry::WordCategory;
@@ -10,10 +11,18 @@ pub enum RunningState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum AddField {
+    #[default]
+    Steno,
+    Translation,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AddEntryState {
-    pub steno: String,
-    pub translation: String,
+    pub steno: TextInput,
+    pub translation: TextInput,
     pub category: Option<WordCategory>,
+    pub focused: AddField,
     pub flexao_index: usize,
 }
 
@@ -21,6 +30,9 @@ pub struct AddEntryState {
 pub enum AppFlow {
     #[default]
     Browsing,
+    AddMenu {
+        selection: usize,
+    },
     AddingEntry(AddEntryState),
     ResolvingConflict,
     Searching,
