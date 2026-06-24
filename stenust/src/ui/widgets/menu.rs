@@ -52,11 +52,9 @@ impl Widget for Menu<'_> {
                     Span::styled(prefix, self.theme.selected),
                     Span::styled(item.label.clone(), label_style),
                 ];
-                if active {
-                    if let Some(description) = &item.description {
-                        spans.push(Span::raw("    "));
-                        spans.push(Span::styled(description.clone(), self.theme.description));
-                    }
+                if active && let Some(description) = &item.description {
+                    spans.push(Span::raw("    "));
+                    spans.push(Span::styled(description.clone(), self.theme.description));
                 }
                 Line::from(spans)
             })

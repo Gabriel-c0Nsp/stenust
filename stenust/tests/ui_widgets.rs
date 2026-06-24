@@ -2,9 +2,9 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use stenust::app::model::Model;
 use stenust::ui::theme::Theme;
-use stenust::ui::widgets::title_banner::TitleBanner;
-use stenust::ui::widgets::menu::{Menu, MenuItem};
 use stenust::ui::widgets::footer::Footer;
+use stenust::ui::widgets::menu::{Menu, MenuItem};
+use stenust::ui::widgets::title_banner::TitleBanner;
 
 #[test]
 fn default_theme_uses_distinct_styles_per_state() {
@@ -42,7 +42,10 @@ fn title_banner_renders_art_in_the_title_color() {
 fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     let theme = Theme::default();
     let items = vec![
-        MenuItem::new("adicionar", Some("adicione novas palavras ao dicionario".into())),
+        MenuItem::new(
+            "adicionar",
+            Some("adicione novas palavras ao dicionario".into()),
+        ),
         MenuItem::new("buscar", None),
         MenuItem::new("sair", None),
     ];
@@ -58,7 +61,9 @@ fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
 
     let buf = terminal.backend().buffer();
     let row = |y: u16| -> String {
-        (0..60).map(|x| buf.cell((x, y)).unwrap().symbol().to_string()).collect()
+        (0..60)
+            .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+            .collect()
     };
 
     assert!(row(0).starts_with("> adicionar"));
@@ -114,6 +119,9 @@ fn main_menu_screen_shows_title_menu_and_footer() {
 
     assert!(dump.contains("███████╗"), "missing title art");
     assert!(dump.contains("> adicionar"), "missing selected menu item");
-    assert!(dump.contains("adicione novas palavras ao dicionario"), "missing description");
+    assert!(
+        dump.contains("adicione novas palavras ao dicionario"),
+        "missing description"
+    );
     assert!(dump.contains("Gabriel-c0Nsp"), "missing footer");
 }

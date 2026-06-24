@@ -41,8 +41,10 @@ fn selecting_the_verb_category_is_recorded() {
 
 #[test]
 fn skip_flexao_advances_the_pipeline_without_inserting() {
-    let mut start = Model::default();
-    start.flow = AppFlow::AddingEntry(AddEntryState::default());
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState::default()),
+        ..Model::default()
+    };
     let entries_before = start.dictionary.len();
 
     let model = update(start, Message::SkipFlexao);
@@ -56,13 +58,15 @@ fn skip_flexao_advances_the_pipeline_without_inserting() {
 
 #[test]
 fn confirm_entry_inserts_into_the_dictionary() {
-    let mut start = Model::default();
-    start.flow = AppFlow::AddingEntry(AddEntryState {
-        steno: "KAT".to_string(),
-        translation: "gato".to_string(),
-        category: Some(WordCategory::Noun),
-        flexao_index: 0,
-    });
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: "KAT".to_string(),
+            translation: "gato".to_string(),
+            category: Some(WordCategory::Noun),
+            flexao_index: 0,
+        }),
+        ..Model::default()
+    };
 
     let model = update(start, Message::ConfirmEntry);
 
@@ -71,14 +75,18 @@ fn confirm_entry_inserts_into_the_dictionary() {
 
 #[test]
 fn confirm_entry_runs_reactive_conflict_detection() {
-    let mut start = Model::default();
-    start.dictionary.insert("KAT", "gato");
-    start.flow = AppFlow::AddingEntry(AddEntryState {
-        steno: "KAT".to_string(),
-        translation: "gata".to_string(),
-        category: Some(WordCategory::Noun),
-        flexao_index: 0,
-    });
+    let mut dictionary = stenust::domain::dictionary::Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: "KAT".to_string(),
+            translation: "gata".to_string(),
+            category: Some(WordCategory::Noun),
+            flexao_index: 0,
+        }),
+        ..Model::default()
+    };
 
     let model = update(start, Message::ConfirmEntry);
 
@@ -128,16 +136,20 @@ fn activating_adicionar_enters_the_add_flow() {
 
 #[test]
 fn activating_buscar_enters_search() {
-    let mut start = Model::default();
-    start.menu_selection = 1;
+    let start = Model {
+        menu_selection: 1,
+        ..Model::default()
+    };
     let model = update(start, Message::MenuActivate);
     assert!(matches!(model.flow, AppFlow::Searching));
 }
 
 #[test]
 fn activating_sair_stops_the_run_loop() {
-    let mut start = Model::default();
-    start.menu_selection = 2;
+    let start = Model {
+        menu_selection: 2,
+        ..Model::default()
+    };
     let model = update(start, Message::MenuActivate);
     assert_eq!(model.running_state, RunningState::Done);
 }
