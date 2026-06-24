@@ -14,7 +14,7 @@ Stenust é uma ferramenta de interface textual (TUI) desenvolvida em Rust para c
 
 ### 1.2 Motivação
 
-Dicionários estenográficos em potuguês exigem um processo cuidadoso de inserção de entradas, que inclui a cobertura de flexões verbais, pluralizações, detecção de conflitos e padronização de representações. A ausência de ferramentas especializadas (gratuitas) torna esse processo propenso a erros e pouco produtivo. O Stenust visa automatizar e guiar esse fluxo de trabalho de ponta a ponta.
+Dicionários estenográficos exigem um processo cuidadoso de inserção de entradas, que inclui a cobertura de flexões verbais, pluralizações, detecção de conflitos e padronização de representações. A ausência de ferramentas especializadas torna esse processo propenso a erros e pouco produtivo. O Stenust visa automatizar e guiar esse fluxo de trabalho de ponta a ponta.
 
 ### 1.3 Escopo
 
@@ -25,6 +25,8 @@ A ferramenta abrange:
 - Detecção e resolução de conflitos em tempo real;
 - Busca e filtragem de entradas por esteno ou por tradução;
 - Sugestão de estenos para novas palavras via algoritmos ou LLMs.
+
+> **Escopo inicial:** No primeiro escopo do projeto, o suporte é restrito a dicionários compatíveis com o software de estenotipia **Plover**. Todas as operações de leitura e escrita utilizam o formato JSON estruturado aceito pelo Plover (`{"ESTENO": "tradução"}`). Suporte a outros formatos ou ferramentas pode ser considerado em iterações futuras.
 
 ---
 
