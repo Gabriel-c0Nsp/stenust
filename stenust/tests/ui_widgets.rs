@@ -3,6 +3,7 @@ use ratatui::backend::TestBackend;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::title_banner::TitleBanner;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
+use stenust::ui::widgets::footer::Footer;
 
 #[test]
 fn default_theme_uses_distinct_styles_per_state() {
@@ -66,4 +67,26 @@ fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     assert!(row(2).starts_with("  sair"));
 
     assert_eq!(buf.cell((0, 0)).unwrap().fg, theme.selected.fg.unwrap());
+}
+
+#[test]
+fn footer_shows_star_message_user_and_version() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme), area);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let row: String = (0..80)
+        .map(|x| buf.cell((x, 0)).unwrap().symbol().to_string())
+        .collect();
+
+    assert!(row.contains("considere deixar uma estrela :)"));
+    assert!(row.contains("Gabriel-c0Nsp"));
+    assert!(row.contains(&format!("v{}", env!("CARGO_PKG_VERSION"))));
 }
