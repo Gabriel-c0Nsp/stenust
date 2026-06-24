@@ -113,6 +113,28 @@ fn cancel_returns_to_browsing() {
 }
 
 #[test]
+fn cancel_from_adding_entry_returns_to_add_menu_and_clears_conflicts() {
+    let mut dictionary = stenust::domain::dictionary::Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gata"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let model = update(start, Message::ConfirmEntry);
+    assert!(!model.conflicts.is_empty());
+
+    let model = update(model, Message::Cancel);
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+    assert!(model.conflicts.is_empty());
+}
+
+#[test]
 fn add_menu_navigation_wraps_around() {
     let model = update(Model::default(), Message::StartAddEntry);
     let model = update(model, Message::MenuDown);

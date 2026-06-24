@@ -112,6 +112,7 @@ pub fn update(mut model: Model, message: Message) -> Model {
         }
         Message::UpdateSearchQuery(query) => model.search_query = query,
         Message::Cancel => {
+            model.conflicts.clear();
             model.flow = match model.flow {
                 AppFlow::AddingEntry(_) => AppFlow::AddMenu { selection: 0 },
                 _ => AppFlow::Browsing,
