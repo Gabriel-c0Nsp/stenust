@@ -21,6 +21,7 @@ pub struct AddEntryState {
 pub enum AppFlow {
     #[default]
     Browsing,
+    AddMenu { selection: usize },
     AddingEntry(AddEntryState),
     ResolvingConflict,
     Searching,

@@ -11,17 +11,16 @@ fn quit_message_stops_the_run_loop() {
 }
 
 #[test]
-fn start_add_entry_transitions_into_the_adding_flow() {
+fn start_add_entry_opens_the_add_menu() {
     let model = update(Model::default(), Message::StartAddEntry);
-
-    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }
 
 #[test]
 fn typing_steno_updates_the_add_entry_state() {
     let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::MenuActivate);
     let model = update(model, Message::InputSteno("KAT".to_string()));
-
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.steno, "KAT"),
         other => panic!("expected AddingEntry, got {other:?}"),
@@ -31,8 +30,7 @@ fn typing_steno_updates_the_add_entry_state() {
 #[test]
 fn selecting_the_verb_category_is_recorded() {
     let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::SelectCategory(WordCategory::Verb));
-
+    let model = update(model, Message::MenuActivate);
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.category, Some(WordCategory::Verb)),
         other => panic!("expected AddingEntry, got {other:?}"),
@@ -114,6 +112,39 @@ fn cancel_returns_to_browsing() {
 }
 
 #[test]
+fn add_menu_navigation_wraps_around() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuDown);
+    match model.flow {
+        AppFlow::AddMenu { selection } => assert_eq!(selection, 0),
+        other => panic!("expected AddMenu, got {other:?}"),
+    }
+}
+
+#[test]
+fn add_menu_substantivo_enters_adding_entry_as_noun() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuActivate);
+    match model.flow {
+        AppFlow::AddingEntry(state) => assert_eq!(state.category, Some(WordCategory::Noun)),
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn add_menu_voltar_returns_to_browsing() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuActivate);
+    assert_eq!(model.flow, AppFlow::Browsing);
+}
+
+#[test]
 fn menu_down_advances_selection_with_wraparound() {
     let model = update(Model::default(), Message::MenuDown);
     assert_eq!(model.menu_selection, 1);
@@ -131,7 +162,7 @@ fn menu_up_wraps_to_the_last_item() {
 #[test]
 fn activating_adicionar_enters_the_add_flow() {
     let model = update(Model::default(), Message::MenuActivate);
-    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }
 
 #[test]
