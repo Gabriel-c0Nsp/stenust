@@ -1,9 +1,11 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use stenust::app::model::Model;
+use stenust::app::text_input::TextInput as TextInputState;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
+use stenust::ui::widgets::text_input::{InputVisual, TextInput};
 use stenust::ui::widgets::title_banner::TitleBanner;
 
 #[test]
@@ -132,4 +134,28 @@ fn main_menu_item_count_matches_reducer_menu_length() {
         stenust::ui::screens::main_menu::menu_items().len(),
         stenust::app::update::MENU_LEN
     );
+}
+
+#[test]
+fn text_input_border_color_reflects_visual_state() {
+    let theme = Theme::default();
+    let state = TextInputState::new("hi");
+    let backend = TestBackend::new(20, 3);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(
+                TextInput::new(&state, "esteno", InputVisual::Conflict, &theme),
+                area,
+            );
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    assert_eq!(buf.cell((0, 0)).unwrap().fg, theme.conflict.fg.unwrap());
+    let row1: String = (0..20)
+        .map(|x| buf.cell((x, 1)).unwrap().symbol().to_string())
+        .collect();
+    assert!(row1.contains("hi"));
 }
