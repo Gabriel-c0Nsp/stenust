@@ -1,0 +1,106 @@
+use stenust::app::message::Message;
+use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
+use stenust::app::update::update;
+use stenust::domain::entry::WordCategory;
+
+#[test]
+fn quit_message_stops_the_run_loop() {
+    let model = update(Model::default(), Message::Quit);
+
+    assert_eq!(model.running_state, RunningState::Done);
+}
+
+#[test]
+fn start_add_entry_transitions_into_the_adding_flow() {
+    let model = update(Model::default(), Message::StartAddEntry);
+
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn typing_steno_updates_the_add_entry_state() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::InputSteno("KAT".to_string()));
+
+    match model.flow {
+        AppFlow::AddingEntry(state) => assert_eq!(state.steno, "KAT"),
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn selecting_the_verb_category_is_recorded() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::SelectCategory(WordCategory::Verb));
+
+    match model.flow {
+        AppFlow::AddingEntry(state) => assert_eq!(state.category, Some(WordCategory::Verb)),
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn skip_flexao_advances_the_pipeline_without_inserting() {
+    let mut start = Model::default();
+    start.flow = AppFlow::AddingEntry(AddEntryState::default());
+    let entries_before = start.dictionary.len();
+
+    let model = update(start, Message::SkipFlexao);
+
+    match model.flow {
+        AppFlow::AddingEntry(state) => assert_eq!(state.flexao_index, 1),
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+    assert_eq!(model.dictionary.len(), entries_before);
+}
+
+#[test]
+fn confirm_entry_inserts_into_the_dictionary() {
+    let mut start = Model::default();
+    start.flow = AppFlow::AddingEntry(AddEntryState {
+        steno: "KAT".to_string(),
+        translation: "gato".to_string(),
+        category: Some(WordCategory::Noun),
+        flexao_index: 0,
+    });
+
+    let model = update(start, Message::ConfirmEntry);
+
+    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+}
+
+#[test]
+fn confirm_entry_runs_reactive_conflict_detection() {
+    let mut start = Model::default();
+    start.dictionary.insert("KAT", "gato");
+    start.flow = AppFlow::AddingEntry(AddEntryState {
+        steno: "KAT".to_string(),
+        translation: "gata".to_string(),
+        category: Some(WordCategory::Noun),
+        flexao_index: 0,
+    });
+
+    let model = update(start, Message::ConfirmEntry);
+
+    assert!(
+        !model.conflicts.is_empty(),
+        "inserting a conflicting steno must surface a conflict"
+    );
+}
+
+#[test]
+fn updating_the_search_query_filters_reactively() {
+    let model = update(Model::default(), Message::StartSearch);
+    let model = update(model, Message::UpdateSearchQuery("gat".to_string()));
+
+    assert!(matches!(model.flow, AppFlow::Searching));
+    assert_eq!(model.search_query, "gat");
+}
+
+#[test]
+fn cancel_returns_to_browsing() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::Cancel);
+
+    assert_eq!(model.flow, AppFlow::Browsing);
+}

@@ -1,0 +1,57 @@
+use stenust::domain::conflict::{detect_conflict, detect_conflicts};
+use stenust::domain::dictionary::Dictionary;
+use stenust::domain::entry::Entry;
+
+fn sample_dictionary() -> Dictionary {
+    Dictionary::from_pairs([("S", "sim"), ("KAT", "gato"), ("KAU", "cao")])
+}
+
+#[test]
+fn flags_a_steno_already_mapped_to_a_different_translation() {
+    let dictionary = sample_dictionary();
+
+    let conflict =
+        detect_conflict(&dictionary, "KAT", "gata").expect("KAT already maps to a different word");
+
+    assert_eq!(conflict.steno, "KAT");
+    assert_eq!(conflict.existing_translation, "gato");
+    assert_eq!(conflict.new_translation, "gata");
+}
+
+#[test]
+fn reports_the_json_line_of_the_conflicting_entry() {
+    let dictionary = sample_dictionary();
+
+    let conflict = detect_conflict(&dictionary, "KAU", "cau").expect("conflict expected");
+
+    assert_eq!(conflict.line, 4);
+}
+
+#[test]
+fn does_not_flag_an_identical_translation_as_a_conflict() {
+    let dictionary = sample_dictionary();
+
+    assert!(detect_conflict(&dictionary, "KAT", "gato").is_none());
+}
+
+#[test]
+fn does_not_flag_an_unseen_steno_as_a_conflict() {
+    let dictionary = sample_dictionary();
+
+    assert!(detect_conflict(&dictionary, "NEW", "novo").is_none());
+}
+
+#[test]
+fn scans_a_batch_of_flexao_candidates_for_conflicts() {
+    let dictionary = sample_dictionary();
+    let candidates = [
+        Entry::new("KAT", "gata"),
+        Entry::new("NEW", "novo"),
+        Entry::new("S", "sigma"),
+    ];
+
+    let conflicts = detect_conflicts(&dictionary, &candidates);
+
+    let conflicting_stenos: Vec<&str> = conflicts.iter().map(|c| c.steno.as_str()).collect();
+    assert_eq!(conflicting_stenos, vec!["KAT", "S"]);
+}
