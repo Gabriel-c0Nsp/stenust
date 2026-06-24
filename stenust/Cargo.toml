@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 ratatui = "0.30.0"
 serde = { version = "1.0.219", features = ["derive"] }
-serde_json = "1.0.140"
+serde_json = { version = "1.0.140", features = ["preserve_order"] }
 color-eyre = "0.6.5"
 crossterm = "0.29.0"
+
+[dev-dependencies]
+tempfile = "3"
