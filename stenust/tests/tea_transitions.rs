@@ -1,5 +1,6 @@
 use stenust::app::message::Message;
 use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
+use stenust::app::text_input::TextInput;
 use stenust::app::update::update;
 use stenust::domain::entry::WordCategory;
 
@@ -22,7 +23,7 @@ fn typing_steno_updates_the_add_entry_state() {
     let model = update(model, Message::MenuActivate);
     let model = update(model, Message::InputSteno("KAT".to_string()));
     match model.flow {
-        AppFlow::AddingEntry(state) => assert_eq!(state.steno, "KAT"),
+        AppFlow::AddingEntry(state) => assert_eq!(state.steno.value(), "KAT"),
         other => panic!("expected AddingEntry, got {other:?}"),
     }
 }
@@ -58,10 +59,10 @@ fn skip_flexao_advances_the_pipeline_without_inserting() {
 fn confirm_entry_inserts_into_the_dictionary() {
     let start = Model {
         flow: AppFlow::AddingEntry(AddEntryState {
-            steno: "KAT".to_string(),
-            translation: "gato".to_string(),
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
             category: Some(WordCategory::Noun),
-            flexao_index: 0,
+            ..Default::default()
         }),
         ..Model::default()
     };
@@ -78,10 +79,10 @@ fn confirm_entry_runs_reactive_conflict_detection() {
     let start = Model {
         dictionary,
         flow: AppFlow::AddingEntry(AddEntryState {
-            steno: "KAT".to_string(),
-            translation: "gata".to_string(),
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gata"),
             category: Some(WordCategory::Noun),
-            flexao_index: 0,
+            ..Default::default()
         }),
         ..Model::default()
     };
@@ -183,4 +184,69 @@ fn activating_sair_stops_the_run_loop() {
     };
     let model = update(start, Message::MenuActivate);
     assert_eq!(model.running_state, RunningState::Done);
+}
+
+#[test]
+fn edit_input_types_into_the_focused_field() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::MenuActivate);
+    let model = update(model, Message::EditInput(stenust::app::text_input::EditOp::Insert('K')));
+    let model = update(model, Message::EditInput(stenust::app::text_input::EditOp::Insert('A')));
+    match model.flow {
+        AppFlow::AddingEntry(state) => assert_eq!(state.steno.value(), "KA"),
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn toggle_field_moves_typing_to_the_translation() {
+    let model = update(Model::default(), Message::StartAddEntry);
+    let model = update(model, Message::MenuActivate);
+    let model = update(model, Message::ToggleField);
+    let model = update(model, Message::EditInput(stenust::app::text_input::EditOp::Insert('x')));
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "");
+            assert_eq!(state.translation.value(), "x");
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn confirm_entry_blocks_and_keeps_editing_when_conflicting() {
+    let mut dictionary = stenust::domain::dictionary::Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gata"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let model = update(start, Message::ConfirmEntry);
+
+    assert!(!model.conflicts.is_empty());
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+}
+
+#[test]
+fn confirm_entry_without_conflict_returns_to_add_menu() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let model = update(start, Message::ConfirmEntry);
+
+    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }

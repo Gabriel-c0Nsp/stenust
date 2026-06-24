@@ -1,5 +1,6 @@
 use crate::app::message::Message;
-use crate::app::model::{AddEntryState, AppFlow, Model, RunningState};
+use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
+use crate::app::text_input::TextInput;
 use crate::domain::conflict::detect_conflict;
 use crate::domain::entry::WordCategory;
 
@@ -55,17 +56,33 @@ pub fn update(mut model: Model, message: Message) -> Model {
         Message::StartSearch => model.flow = AppFlow::Searching,
         Message::InputSteno(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
-                state.steno = value;
+                state.steno = TextInput::new(value);
             }
         }
         Message::InputTranslation(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
-                state.translation = value;
+                state.translation = TextInput::new(value);
             }
         }
         Message::SelectCategory(category) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.category = Some(category);
+            }
+        }
+        Message::EditInput(op) => {
+            if let AppFlow::AddingEntry(state) = &mut model.flow {
+                match state.focused {
+                    AddField::Steno => state.steno.apply(op),
+                    AddField::Translation => state.translation.apply(op),
+                }
+            }
+        }
+        Message::ToggleField => {
+            if let AppFlow::AddingEntry(state) = &mut model.flow {
+                state.focused = match state.focused {
+                    AddField::Steno => AddField::Translation,
+                    AddField::Translation => AddField::Steno,
+                };
             }
         }
         Message::AdvanceFlexao | Message::SkipFlexao => {
@@ -74,13 +91,23 @@ pub fn update(mut model: Model, message: Message) -> Model {
             }
         }
         Message::ConfirmEntry => {
-            if let AppFlow::AddingEntry(ref state) = model.flow {
-                let steno = state.steno.clone();
-                let translation = state.translation.clone();
-                if let Some(conflict) = detect_conflict(&model.dictionary, &steno, &translation) {
-                    model.conflicts.push(conflict);
+            let pair = if let AppFlow::AddingEntry(ref state) = model.flow {
+                Some((
+                    state.steno.value().to_string(),
+                    state.translation.value().to_string(),
+                ))
+            } else {
+                None
+            };
+            if let Some((steno, translation)) = pair {
+                match detect_conflict(&model.dictionary, &steno, &translation) {
+                    Some(conflict) => model.conflicts = vec![conflict],
+                    None => {
+                        model.conflicts.clear();
+                        model.dictionary.insert(steno, translation);
+                        model.flow = AppFlow::AddMenu { selection: 0 };
+                    }
                 }
-                model.dictionary.insert(steno, translation);
             }
         }
         Message::UpdateSearchQuery(query) => model.search_query = query,

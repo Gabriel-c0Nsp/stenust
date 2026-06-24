@@ -1,3 +1,4 @@
+use crate::app::text_input::EditOp;
 use crate::domain::entry::WordCategory;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -10,6 +11,8 @@ pub enum Message {
     InputSteno(String),
     InputTranslation(String),
     SelectCategory(WordCategory),
+    EditInput(EditOp),
+    ToggleField,
     AdvanceFlexao,
     SkipFlexao,
     ConfirmEntry,
