@@ -1,5 +1,3 @@
-mod ui;
-
 use std::time::Duration;
 
 use color_eyre::Result;
@@ -8,7 +6,7 @@ use ratatui::DefaultTerminal;
 use stenust::app::message::Message;
 use stenust::app::model::{Model, RunningState};
 use stenust::app::update::update;
-use ui::view::view;
+use stenust::ui::view::view;
 
 fn main() -> Result<()> {
     color_eyre::install()?;

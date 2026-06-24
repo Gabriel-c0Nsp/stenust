@@ -1,6 +1,6 @@
 use ratatui::Frame;
 use ratatui::text::Line;
-use stenust::app::model::{Model, RunningState};
+use crate::app::model::{Model, RunningState};
 
 pub fn view(model: &Model, frame: &mut Frame) {
     let status = match model.running_state {
