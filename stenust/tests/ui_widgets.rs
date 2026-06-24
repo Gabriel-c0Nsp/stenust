@@ -2,6 +2,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::title_banner::TitleBanner;
+use stenust::ui::widgets::menu::{Menu, MenuItem};
 
 #[test]
 fn default_theme_uses_distinct_styles_per_state() {
@@ -33,4 +34,36 @@ fn title_banner_renders_art_in_the_title_color() {
         .find(|&x| buf.cell((x, 0)).unwrap().symbol() != " ")
         .expect("expected painted glyphs on row 0");
     assert_eq!(buf.cell((first_x, 0)).unwrap().fg, theme.title.fg.unwrap());
+}
+
+#[test]
+fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
+    let theme = Theme::default();
+    let items = vec![
+        MenuItem::new("adicionar", Some("adicione novas palavras ao dicionario".into())),
+        MenuItem::new("buscar", None),
+        MenuItem::new("sair", None),
+    ];
+
+    let backend = TestBackend::new(60, 3);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Menu::new(&items, 0, &theme), area);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let row = |y: u16| -> String {
+        (0..60).map(|x| buf.cell((x, y)).unwrap().symbol().to_string()).collect()
+    };
+
+    assert!(row(0).starts_with("> adicionar"));
+    assert!(row(0).contains("adicione novas palavras ao dicionario"));
+    assert!(row(1).starts_with("  buscar"));
+    assert!(!row(1).contains("adicione"));
+    assert!(row(2).starts_with("  sair"));
+
+    assert_eq!(buf.cell((0, 0)).unwrap().fg, theme.selected.fg.unwrap());
 }
