@@ -1,6 +1,6 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use stenust::app::model::Model;
+use stenust::app::model::{AppFlow, Model};
 use stenust::app::text_input::TextInput as TextInputState;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
@@ -158,4 +158,38 @@ fn text_input_border_color_reflects_visual_state() {
         .map(|x| buf.cell((x, 1)).unwrap().symbol().to_string())
         .collect();
     assert!(row1.contains("hi"));
+}
+
+#[test]
+fn add_menu_screen_shows_category_options() {
+    let model = Model {
+        flow: AppFlow::AddMenu { selection: 0 },
+        ..Model::default()
+    };
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::add_menu::render(&model, &theme, f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    let dump: String = (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(dump.contains("> verbo"));
+    assert!(dump.contains("adicione incrementalmente flexoes verbais"));
+    assert!(dump.contains("substantivo"));
+}
+
+#[test]
+fn add_menu_item_count_matches_reducer_length() {
+    assert_eq!(
+        stenust::ui::screens::add_menu::menu_items().len(),
+        stenust::app::update::ADD_MENU_LEN
+    );
 }
