@@ -2,19 +2,49 @@ use crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::message::Message;
 use crate::app::model::{AppFlow, Model};
+use crate::app::text_input::EditOp;
 
 pub fn map_key(model: &Model, key: KeyEvent) -> Option<Message> {
-    if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) {
-        return Some(Message::Quit);
-    }
-
     match model.flow {
-        AppFlow::Browsing => match key.code {
-            KeyCode::Up | KeyCode::Char('k') => Some(Message::MenuUp),
-            KeyCode::Down | KeyCode::Char('j') => Some(Message::MenuDown),
-            KeyCode::Enter => Some(Message::MenuActivate),
-            _ => None,
-        },
+        AppFlow::AddMenu { .. } => map_add_menu_key(key),
+        AppFlow::AddingEntry(_) => map_add_entry_key(key),
+        _ => map_menu_key(key),
+    }
+}
+
+fn map_menu_key(key: KeyEvent) -> Option<Message> {
+    match key.code {
+        KeyCode::Char('q') | KeyCode::Esc => Some(Message::Quit),
+        KeyCode::Up | KeyCode::Char('k') => Some(Message::MenuUp),
+        KeyCode::Down | KeyCode::Char('j') => Some(Message::MenuDown),
+        KeyCode::Enter => Some(Message::MenuActivate),
+        _ => None,
+    }
+}
+
+fn map_add_menu_key(key: KeyEvent) -> Option<Message> {
+    match key.code {
+        KeyCode::Esc => Some(Message::Cancel),
+        KeyCode::Char('q') => Some(Message::Quit),
+        KeyCode::Up | KeyCode::Char('k') => Some(Message::MenuUp),
+        KeyCode::Down | KeyCode::Char('j') => Some(Message::MenuDown),
+        KeyCode::Enter => Some(Message::MenuActivate),
+        _ => None,
+    }
+}
+
+fn map_add_entry_key(key: KeyEvent) -> Option<Message> {
+    match key.code {
+        KeyCode::Esc => Some(Message::Cancel),
+        KeyCode::Enter => Some(Message::ConfirmEntry),
+        KeyCode::Tab => Some(Message::ToggleField),
+        KeyCode::Backspace => Some(Message::EditInput(EditOp::Backspace)),
+        KeyCode::Delete => Some(Message::EditInput(EditOp::Delete)),
+        KeyCode::Left => Some(Message::EditInput(EditOp::Left)),
+        KeyCode::Right => Some(Message::EditInput(EditOp::Right)),
+        KeyCode::Home => Some(Message::EditInput(EditOp::Home)),
+        KeyCode::End => Some(Message::EditInput(EditOp::End)),
+        KeyCode::Char(c) => Some(Message::EditInput(EditOp::Insert(c))),
         _ => None,
     }
 }
