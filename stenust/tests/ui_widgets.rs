@@ -125,3 +125,11 @@ fn main_menu_screen_shows_title_menu_and_footer() {
     );
     assert!(dump.contains("Gabriel-c0Nsp"), "missing footer");
 }
+
+#[test]
+fn main_menu_item_count_matches_reducer_menu_length() {
+    assert_eq!(
+        stenust::ui::screens::main_menu::menu_items().len(),
+        stenust::app::update::MENU_LEN
+    );
+}

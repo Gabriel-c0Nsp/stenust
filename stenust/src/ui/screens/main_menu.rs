@@ -27,7 +27,7 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     frame.render_widget(Footer::new(theme), footer_area);
 }
 
-fn menu_items() -> Vec<MenuItem> {
+pub fn menu_items() -> Vec<MenuItem> {
     vec![
         MenuItem::new(
             "adicionar",

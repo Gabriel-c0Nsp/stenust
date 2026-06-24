@@ -2,7 +2,7 @@ use crate::app::message::Message;
 use crate::app::model::{AddEntryState, AppFlow, Model, RunningState};
 use crate::domain::conflict::detect_conflict;
 
-const MENU_LEN: usize = 3;
+pub const MENU_LEN: usize = 3;
 
 pub fn update(mut model: Model, message: Message) -> Model {
     match message {
@@ -22,7 +22,8 @@ pub fn update(mut model: Model, message: Message) -> Model {
                 match model.menu_selection {
                     0 => model.flow = AppFlow::AddingEntry(AddEntryState::default()),
                     1 => model.flow = AppFlow::Searching,
-                    _ => model.running_state = RunningState::Done,
+                    2 => model.running_state = RunningState::Done,
+                    _ => {}
                 }
             }
         }
