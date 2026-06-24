@@ -47,7 +47,7 @@ evento do terminal -> Message -> update(Model, Message) -> Model' -> view(&Model
 | Camada | Responsabilidade | Pode depender de |
 |--------|------------------|------------------|
 | `domain` | Regras puras de estenotipia: dicionario, esteno, conflito, conjugacao, busca. Nao conhece UI nem TEA. | nada interno |
-| `app` | `Model` (estado), `Message` (eventos), `update` (reducer puro), `input` (tecla -> `Message`). | `domain` |
+| `app` | `Model` (estado), `Message` (eventos), `update` (reducer puro), `input` (tecla -> `Message`), `text_input` (campo de texto editavel puro). | `domain` |
 | `ui` | `Theme`, widgets reutilizaveis, telas (`screens/`) e o despacho `view`. Le `&Model`, nunca o muta. | `app`, `domain` |
 | `bin` | Inicializa o terminal, roda o loop (draw, poll, map, update). | `app`, `ui` |
 
@@ -74,8 +74,9 @@ O `Model` carrega o estado global; `AppFlow` e a maquina de estados que diz em q
 tela/fluxo a aplicacao esta:
 
 ```
-AppFlow::Browsing        (home / menu principal)
-AppFlow::AddingEntry(..) (pipeline de adicao: base, categoria, flexoes)
+AppFlow::Browsing            (home / menu principal)
+AppFlow::AddMenu { .. }      (escolha de categoria: verbo, substantivo, voltar, sair)
+AppFlow::AddingEntry(..)     (entrada base esteno/palavra; futuro: flexoes/pluralizacao)
 AppFlow::ResolvingConflict
 AppFlow::Searching
 ```
@@ -95,7 +96,7 @@ A UI separa **widgets reutilizaveis** de **telas**:
   hardcoda cor.
 - **`ui/widgets/`** - pecas sem estado proprio, reutilizadas entre telas. Cada uma
   recebe os dados que precisa + `&Theme` e implementa `Widget` (ou expoe uma funcao
-  de render). Ex.: `TitleBanner`, `Menu`, `Footer`, e futuramente `TextInput`,
+  de render). Ex.: `TitleBanner`, `Menu`, `Footer`, `TextInput`, e futuramente
   `SuggestionPicker`.
 - **`ui/screens/`** - uma tela por modulo. Compoe widgets dentro de um `Layout` e le
   o `&Model`. Ex.: `main_menu`, `add_menu`, `add`, `add_variation`.
