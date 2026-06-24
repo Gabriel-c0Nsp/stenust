@@ -87,6 +87,16 @@ A ferramenta abrange:
 
 ---
 
+### RF-06 — Configuração de Padrões de Flexão Verbal
+
+| ID | Requisito |
+|---|---|
+| RF-06.1 | O sistema deve permitir que o usuário altere os padrões de flexão verbal (ex.: sufixo do infinitivo, terminações de cada tempo/modo) sem necessidade de modificar múltiplos pontos do código. |
+| RF-06.2 | Os padrões de flexão devem ser definidos em um único ponto configurável (estrutura de dados centralizada ou arquivo de configuração), de modo que uma alteração se propague automaticamente para todo o pipeline de geração de flexões. |
+| RF-06.3 | O sistema deve validar que padrões de flexão configurados são consistentes antes de aplicá-los ao dicionário. |
+
+---
+
 ## 3. Requisitos Não Funcionais
 
 | ID | Requisito |
@@ -94,6 +104,7 @@ A ferramenta abrange:
 | RNF-01 | A verificação de conflitos deve ser executada de forma incremental e reativa à medida que o usuário digita, sem necessidade de submissão explícita do formulário. |
 | RNF-02 | Os resultados de busca e filtragem devem ser atualizados dinamicamente conforme a entrada do usuário evolui, sem latência perceptível. |
 | RNF-03 | Todas as inserções no dicionário devem ser realizadas de forma transacional, garantindo que o arquivo JSON permaneça em estado consistente mesmo em caso de interrupção. |
+| RNF-04 | O motor de flexão verbal deve ser parametrizável: todos os padrões de conjugação (sufixos, terminações, irregularidades) devem residir em uma estrutura de dados única e isolada do restante da lógica, de modo que alterações de padrão não exijam refatoração do pipeline de geração. |
 
 ---
 
