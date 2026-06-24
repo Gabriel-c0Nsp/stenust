@@ -1,7 +1,9 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use stenust::app::model::{AppFlow, Model};
+use stenust::app::model::{AddEntryState, AddField, AppFlow, Model};
+use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
+use stenust::domain::dictionary::Dictionary;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
@@ -192,4 +194,66 @@ fn add_menu_item_count_matches_reducer_length() {
         stenust::ui::screens::add_menu::menu_items().len(),
         stenust::app::update::ADD_MENU_LEN
     );
+}
+
+#[test]
+fn add_entry_shows_reactive_conflict() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let model = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: AppTextInput::new("KAT"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::add_entry::render(&model, &theme, f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    let dump: String = (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(dump.contains("esteno"));
+    assert!(dump.contains("palavra"));
+    assert!(dump.contains("(conflitando...)"));
+    assert!(dump.contains("gato"));
+}
+
+#[test]
+fn add_entry_without_conflict_has_no_warning() {
+    let model = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: AppTextInput::new("KAT"),
+            translation: AppTextInput::new("gato"),
+            focused: AddField::Steno,
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::add_entry::render(&model, &theme, f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    let dump: String = (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(!dump.contains("conflitando"));
 }
