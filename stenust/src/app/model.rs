@@ -31,6 +31,7 @@ pub struct Model {
     pub running_state: RunningState,
     pub dictionary: Dictionary,
     pub flow: AppFlow,
+    pub menu_selection: usize,
     pub search_query: String,
     pub conflicts: Vec<Conflict>,
 }

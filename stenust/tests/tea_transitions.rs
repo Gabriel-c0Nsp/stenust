@@ -104,3 +104,40 @@ fn cancel_returns_to_browsing() {
 
     assert_eq!(model.flow, AppFlow::Browsing);
 }
+
+#[test]
+fn menu_down_advances_selection_with_wraparound() {
+    let model = update(Model::default(), Message::MenuDown);
+    assert_eq!(model.menu_selection, 1);
+    let model = update(model, Message::MenuDown);
+    let model = update(model, Message::MenuDown);
+    assert_eq!(model.menu_selection, 0);
+}
+
+#[test]
+fn menu_up_wraps_to_the_last_item() {
+    let model = update(Model::default(), Message::MenuUp);
+    assert_eq!(model.menu_selection, 2);
+}
+
+#[test]
+fn activating_adicionar_enters_the_add_flow() {
+    let model = update(Model::default(), Message::MenuActivate);
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn activating_buscar_enters_search() {
+    let mut start = Model::default();
+    start.menu_selection = 1;
+    let model = update(start, Message::MenuActivate);
+    assert!(matches!(model.flow, AppFlow::Searching));
+}
+
+#[test]
+fn activating_sair_stops_the_run_loop() {
+    let mut start = Model::default();
+    start.menu_selection = 2;
+    let model = update(start, Message::MenuActivate);
+    assert_eq!(model.running_state, RunningState::Done);
+}
