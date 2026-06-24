@@ -6,7 +6,7 @@ use ratatui::widgets::Paragraph;
 use crate::app::model::{AddField, AppFlow, Model};
 use crate::domain::conflict::detect_conflict;
 use crate::ui::theme::Theme;
-use crate::ui::widgets::text_input::{cursor_position, InputVisual, TextInput};
+use crate::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
 use crate::ui::widgets::title_banner::TitleBanner;
 
 pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {

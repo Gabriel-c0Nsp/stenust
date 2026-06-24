@@ -190,8 +190,14 @@ fn activating_sair_stops_the_run_loop() {
 fn edit_input_types_into_the_focused_field() {
     let model = update(Model::default(), Message::StartAddEntry);
     let model = update(model, Message::MenuActivate);
-    let model = update(model, Message::EditInput(stenust::app::text_input::EditOp::Insert('K')));
-    let model = update(model, Message::EditInput(stenust::app::text_input::EditOp::Insert('A')));
+    let model = update(
+        model,
+        Message::EditInput(stenust::app::text_input::EditOp::Insert('K')),
+    );
+    let model = update(
+        model,
+        Message::EditInput(stenust::app::text_input::EditOp::Insert('A')),
+    );
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.steno.value(), "KA"),
         other => panic!("expected AddingEntry, got {other:?}"),
@@ -203,7 +209,10 @@ fn toggle_field_moves_typing_to_the_translation() {
     let model = update(Model::default(), Message::StartAddEntry);
     let model = update(model, Message::MenuActivate);
     let model = update(model, Message::ToggleField);
-    let model = update(model, Message::EditInput(stenust::app::text_input::EditOp::Insert('x')));
+    let model = update(
+        model,
+        Message::EditInput(stenust::app::text_input::EditOp::Insert('x')),
+    );
     match model.flow {
         AppFlow::AddingEntry(state) => {
             assert_eq!(state.steno.value(), "");

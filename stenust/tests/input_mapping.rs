@@ -50,9 +50,15 @@ fn add_menu_keys_navigate_and_cancel() {
         ..Model::default()
     };
     assert_eq!(map_key(&model, key(KeyCode::Down)), Some(Message::MenuDown));
-    assert_eq!(map_key(&model, key(KeyCode::Enter)), Some(Message::MenuActivate));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Enter)),
+        Some(Message::MenuActivate)
+    );
     assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
-    assert_eq!(map_key(&model, key(KeyCode::Char('q'))), Some(Message::Quit));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('q'))),
+        Some(Message::Quit)
+    );
 }
 
 #[test]
@@ -85,7 +91,13 @@ fn add_entry_maps_editing_keys() {
         map_key(&model, key(KeyCode::Left)),
         Some(Message::EditInput(EditOp::Left))
     );
-    assert_eq!(map_key(&model, key(KeyCode::Tab)), Some(Message::ToggleField));
-    assert_eq!(map_key(&model, key(KeyCode::Enter)), Some(Message::ConfirmEntry));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Tab)),
+        Some(Message::ToggleField)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Enter)),
+        Some(Message::ConfirmEntry)
+    );
     assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
 }
