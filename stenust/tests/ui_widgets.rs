@@ -1,0 +1,135 @@
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use stenust::app::model::Model;
+use stenust::ui::theme::Theme;
+use stenust::ui::widgets::footer::Footer;
+use stenust::ui::widgets::menu::{Menu, MenuItem};
+use stenust::ui::widgets::title_banner::TitleBanner;
+
+#[test]
+fn default_theme_uses_distinct_styles_per_state() {
+    let theme = Theme::default();
+    assert_ne!(theme.selected, theme.normal);
+    assert_ne!(theme.title, theme.normal);
+    assert_ne!(theme.description, theme.selected);
+}
+
+#[test]
+fn title_banner_renders_art_in_the_title_color() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 10);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(TitleBanner::new(&theme), area);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let row0: String = (0..80)
+        .map(|x| buf.cell((x, 0)).unwrap().symbol().to_string())
+        .collect();
+    assert!(row0.contains("███████╗"), "row0 = {row0:?}");
+
+    let first_x = (0..80)
+        .find(|&x| buf.cell((x, 0)).unwrap().symbol() != " ")
+        .expect("expected painted glyphs on row 0");
+    assert_eq!(buf.cell((first_x, 0)).unwrap().fg, theme.title.fg.unwrap());
+}
+
+#[test]
+fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
+    let theme = Theme::default();
+    let items = vec![
+        MenuItem::new(
+            "adicionar",
+            Some("adicione novas palavras ao dicionario".into()),
+        ),
+        MenuItem::new("buscar", None),
+        MenuItem::new("sair", None),
+    ];
+
+    let backend = TestBackend::new(60, 3);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Menu::new(&items, 0, &theme), area);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let row = |y: u16| -> String {
+        (0..60)
+            .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+            .collect()
+    };
+
+    assert!(row(0).starts_with("> adicionar"));
+    assert!(row(0).contains("adicione novas palavras ao dicionario"));
+    assert!(row(1).starts_with("  buscar"));
+    assert!(!row(1).contains("adicione"));
+    assert!(row(2).starts_with("  sair"));
+
+    assert_eq!(buf.cell((0, 0)).unwrap().fg, theme.selected.fg.unwrap());
+}
+
+#[test]
+fn footer_shows_star_message_user_and_version() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme), area);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let row: String = (0..80)
+        .map(|x| buf.cell((x, 0)).unwrap().symbol().to_string())
+        .collect();
+
+    assert!(row.contains("considere deixar uma estrela :)"));
+    assert!(row.contains("Gabriel-c0Nsp"));
+    assert!(row.contains(&format!("v{}", env!("CARGO_PKG_VERSION"))));
+}
+
+#[test]
+fn main_menu_screen_shows_title_menu_and_footer() {
+    let model = Model::default();
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::main_menu::render(&model, &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let dump: String = (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert!(dump.contains("███████╗"), "missing title art");
+    assert!(dump.contains("> adicionar"), "missing selected menu item");
+    assert!(
+        dump.contains("adicione novas palavras ao dicionario"),
+        "missing description"
+    );
+    assert!(dump.contains("Gabriel-c0Nsp"), "missing footer");
+}
+
+#[test]
+fn main_menu_item_count_matches_reducer_menu_length() {
+    assert_eq!(
+        stenust::ui::screens::main_menu::menu_items().len(),
+        stenust::app::update::MENU_LEN
+    );
+}

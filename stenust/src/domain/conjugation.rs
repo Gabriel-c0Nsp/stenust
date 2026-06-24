@@ -51,6 +51,6 @@ impl ConjugationTable {
     }
 }
 
-pub fn conjugate(table: &ConjugationTable, infinitive: &str, root_steno: &str) -> Vec<Flexao> {
+pub fn conjugate(_table: &ConjugationTable, _infinitive: &str, _root_steno: &str) -> Vec<Flexao> {
     todo!("RF-01.3/.5: generate word + steno for every flexão slot")
 }

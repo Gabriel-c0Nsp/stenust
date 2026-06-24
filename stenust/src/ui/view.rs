@@ -1,15 +1,19 @@
 use ratatui::Frame;
-use ratatui::text::Line;
-use stenust::app::model::{Model, RunningState};
+use ratatui::widgets::Paragraph;
+
+use crate::app::model::{AppFlow, Model};
+use crate::ui::screens::main_menu;
+use crate::ui::theme::Theme;
 
 pub fn view(model: &Model, frame: &mut Frame) {
-    let status = match model.running_state {
-        RunningState::Running => "running",
-        RunningState::Done => "done",
-    };
-    let line = Line::from(format!(
-        "stenust [{status}] entries: {}",
-        model.dictionary.len()
-    ));
-    frame.render_widget(line, frame.area());
+    let theme = Theme::default();
+    match model.flow {
+        AppFlow::Browsing => main_menu::render(model, &theme, frame),
+        _ => placeholder(frame),
+    }
+}
+
+fn placeholder(frame: &mut Frame) {
+    let area = frame.area();
+    frame.render_widget(Paragraph::new("em construcao - <q> para sair"), area);
 }

@@ -64,7 +64,7 @@ impl Dictionary {
         }
     }
 
-    pub fn from_json(json: &str) -> Result<Self> {
+    pub fn from_json(_json: &str) -> Result<Self> {
         todo!("RF-05: parse a Plover JSON dictionary preserving entry order")
     }
 
@@ -72,7 +72,7 @@ impl Dictionary {
         todo!("RF-01: serialize to Plover JSON (one entry per line, keys not indented)")
     }
 
-    pub fn load(path: &Path) -> Result<Self> {
+    pub fn load(_path: &Path) -> Result<Self> {
         todo!("RF-05: load a dictionary file from disk")
     }
 
@@ -80,7 +80,7 @@ impl Dictionary {
         todo!("RNF-03: persist to self.path with an atomic write")
     }
 
-    pub fn save_to(&self, path: &Path) -> Result<()> {
+    pub fn save_to(&self, _path: &Path) -> Result<()> {
         todo!("RNF-03: atomic write (temp file then rename) to the given path")
     }
 }

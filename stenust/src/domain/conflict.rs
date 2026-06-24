@@ -14,9 +14,20 @@ pub fn detect_conflict(
     steno: &str,
     translation: &str,
 ) -> Option<Conflict> {
-    todo!("RF-02: flag when `steno` already maps to a different translation")
+    match dictionary.get(steno) {
+        Some(existing) if existing != translation => Some(Conflict {
+            steno: steno.to_string(),
+            existing_translation: existing.to_string(),
+            new_translation: translation.to_string(),
+            line: dictionary.line_of(steno).unwrap_or(0),
+        }),
+        _ => None,
+    }
 }
 
 pub fn detect_conflicts(dictionary: &Dictionary, candidates: &[Entry]) -> Vec<Conflict> {
-    todo!("RF-01.6: scan a batch of candidate entries (verb flexões included) for conflicts")
+    candidates
+        .iter()
+        .filter_map(|entry| detect_conflict(dictionary, &entry.steno, &entry.translation))
+        .collect()
 }
