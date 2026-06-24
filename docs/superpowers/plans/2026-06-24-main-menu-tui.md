@@ -569,7 +569,6 @@ git commit -m "feat(ui): add theme palette"
 ```rust
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::widgets::Widget;
 use stenust::ui::widgets::title_banner::TitleBanner;
 
 #[test]
@@ -596,8 +595,6 @@ fn title_banner_renders_art_in_the_title_color() {
     assert_eq!(buf.cell((first_x, 0)).unwrap().fg, theme.title.fg.unwrap());
 }
 ```
-
-Note: `use ratatui::widgets::Widget;` so o teste tem o trait em escopo se chamar `.render`; aqui usamos `f.render_widget`, mas manter o import nao atrapalha. Se o linter reclamar de import nao usado, remova-o.
 
 - [ ] **Step 2: Rodar para ver falhar**
 
