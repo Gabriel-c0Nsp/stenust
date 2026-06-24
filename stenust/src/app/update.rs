@@ -49,13 +49,13 @@ pub fn update(mut model: Model, message: Message) -> Model {
             }
         }
         Message::ConfirmEntry => {
-            if let AppFlow::AddingEntry(state) = model.flow.clone() {
-                if let Some(conflict) =
-                    detect_conflict(&model.dictionary, &state.steno, &state.translation)
-                {
+            if let AppFlow::AddingEntry(ref state) = model.flow {
+                let steno = state.steno.clone();
+                let translation = state.translation.clone();
+                if let Some(conflict) = detect_conflict(&model.dictionary, &steno, &translation) {
                     model.conflicts.push(conflict);
                 }
-                model.dictionary.insert(state.steno, state.translation);
+                model.dictionary.insert(steno, translation);
             }
         }
         Message::UpdateSearchQuery(query) => model.search_query = query,
