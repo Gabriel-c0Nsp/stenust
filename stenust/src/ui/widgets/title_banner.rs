@@ -21,9 +21,24 @@ impl<'a> TitleBanner<'a> {
 
 impl Widget for TitleBanner<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new(Text::raw(ART))
+        Paragraph::new(Text::raw(uniform_art()))
             .style(self.theme.title)
             .centered()
             .render(area, buf);
     }
+}
+
+fn uniform_art() -> String {
+    let width = ART
+        .lines()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
+    ART.lines()
+        .map(|line| {
+            let padding = width - line.chars().count();
+            format!("{line}{}", " ".repeat(padding))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }

@@ -43,6 +43,29 @@ fn title_banner_renders_art_in_the_title_color() {
 }
 
 #[test]
+fn title_banner_rows_share_the_same_left_edge() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 10);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(TitleBanner::new(&theme), area);
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let left_edge = |y: u16| (0..80).find(|&x| buf.cell((x, y)).unwrap().symbol() != " ");
+
+    let edges: Vec<u16> = (0..TitleBanner::HEIGHT).filter_map(left_edge).collect();
+    assert!(!edges.is_empty(), "expected painted glyph rows");
+    assert!(
+        edges.iter().all(|&x| x == edges[0]),
+        "art rows are horizontally sheared: left edges = {edges:?}"
+    );
+}
+
+#[test]
 fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     let theme = Theme::default();
     let items = vec![

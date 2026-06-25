@@ -15,7 +15,15 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         _ => return,
     };
 
-    let [title_area, _gap, warn_area, fields_area, hint_area] = Layout::vertical([
+    let [
+        _top_pad,
+        title_area,
+        _gap,
+        warn_area,
+        fields_area,
+        hint_area,
+    ] = Layout::vertical([
+        Constraint::Length(1),
         Constraint::Length(TitleBanner::HEIGHT),
         Constraint::Min(0),
         Constraint::Length(1),
