@@ -1,10 +1,13 @@
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind};
 
 use crate::app::message::Message;
 use crate::app::model::{AppFlow, Model};
 use crate::app::text_input::EditOp;
 
 pub fn map_key(model: &Model, key: KeyEvent) -> Option<Message> {
+    if key.kind == KeyEventKind::Release {
+        return None;
+    }
     match model.flow {
         AppFlow::AddMenu { .. } => map_add_menu_key(key),
         AppFlow::AddingEntry(_) => map_add_entry_key(key),

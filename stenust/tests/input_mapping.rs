@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind};
 use stenust::app::input::map_key;
 use stenust::app::message::Message;
 use stenust::app::model::{AddEntryState, AppFlow, Model};
@@ -6,6 +6,12 @@ use stenust::app::text_input::EditOp;
 
 fn key(code: KeyCode) -> KeyEvent {
     KeyEvent::from(code)
+}
+
+fn key_kind(code: KeyCode, kind: KeyEventKind) -> KeyEvent {
+    let mut event = KeyEvent::from(code);
+    event.kind = kind;
+    event
 }
 
 #[test]
@@ -41,6 +47,19 @@ fn enter_activates_and_q_or_esc_quit() {
 fn unmapped_key_yields_nothing() {
     let model = Model::default();
     assert_eq!(map_key(&model, key(KeyCode::Char('z'))), None);
+}
+
+#[test]
+fn non_press_key_events_are_ignored() {
+    let model = Model::default();
+    assert_eq!(
+        map_key(&model, key_kind(KeyCode::Down, KeyEventKind::Release)),
+        None
+    );
+    assert_eq!(
+        map_key(&model, key_kind(KeyCode::Down, KeyEventKind::Repeat)),
+        Some(Message::MenuDown)
+    );
 }
 
 #[test]
