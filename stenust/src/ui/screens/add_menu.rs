@@ -37,7 +37,10 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         Layout::horizontal([Constraint::Length(6), Constraint::Min(0)]).areas(menu_area);
     frame.render_widget(Menu::new(&items, selection, theme), menu_inner);
 
-    frame.render_widget(Footer::new(theme), footer_area);
+    frame.render_widget(
+        Footer::new(theme, model.dictionary.path(), model.dictionary.len()),
+        footer_area,
+    );
 }
 
 pub fn menu_items() -> Vec<MenuItem> {
