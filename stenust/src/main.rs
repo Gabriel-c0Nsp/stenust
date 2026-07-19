@@ -21,7 +21,8 @@ fn run(terminal: &mut DefaultTerminal, mut model: Model) -> Result<()> {
     while model.running_state == RunningState::Running {
         terminal.draw(|frame| view(&model, frame))?;
         if let Some(message) = poll_message(&model)? {
-            model = update(model, message);
+            let (next, _effect) = update(model, message);
+            model = next;
         }
     }
     Ok(())

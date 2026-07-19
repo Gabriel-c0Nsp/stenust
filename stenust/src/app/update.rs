@@ -1,3 +1,4 @@
+use crate::app::effect::Effect;
 use crate::app::message::Message;
 use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
 use crate::app::text_input::TextInput;
@@ -7,7 +8,8 @@ use crate::domain::entry::WordCategory;
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
 
-pub fn update(mut model: Model, message: Message) -> Model {
+pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
+    let mut effect = None;
     match message {
         Message::Quit => model.running_state = RunningState::Done,
         Message::MenuUp => {
@@ -106,6 +108,7 @@ pub fn update(mut model: Model, message: Message) -> Model {
                         model.conflicts.clear();
                         model.dictionary.insert(steno, translation);
                         model.flow = AppFlow::AddMenu { selection: 0 };
+                        effect = Some(Effect::SaveDictionary);
                     }
                 }
             }
@@ -119,5 +122,5 @@ pub fn update(mut model: Model, message: Message) -> Model {
             };
         }
     }
-    model
+    (model, effect)
 }
