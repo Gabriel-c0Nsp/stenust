@@ -49,7 +49,7 @@ evento do terminal -> Message -> update(Model, Message) -> Model' -> view(&Model
 | `domain` | Regras puras de estenotipia: dicionario, esteno, conflito, conjugacao, busca. Nao conhece UI nem TEA. | nada interno |
 | `app` | `Model` (estado), `Message` (eventos), `update` (reducer puro), `input` (tecla -> `Message`), `text_input` (campo de texto editavel puro). | `domain` |
 | `ui` | `Theme`, widgets reutilizaveis, telas (`screens/`) e o despacho `view`. Le `&Model`, nunca o muta. | `app`, `domain` |
-| `bin` | Inicializa o terminal, roda o loop (draw, poll, map, update). | `app`, `ui` |
+| `bin` | Inicializa o terminal, roda o loop (draw, poll, map, update) e executa os `Effect` devolvidos pelo `update` (I/O de disco). | `app`, `ui`, `domain` |
 
 **Regra de ouro:** dependencias apontam para dentro. `domain` nunca importa `ui`.
 `update` nunca toca no terminal. `view` nunca muta o `Model`.
@@ -63,8 +63,11 @@ evento do terminal -> Message -> update(Model, Message) -> Model' -> view(&Model
 3. `app::input::map_key(&model, key)` traduz a tecla em `Option<Message>`,
    considerando o estado atual (`AppFlow`). Mapear teclas e logica pura e testavel,
    por isso vive na lib, nao no bin.
-4. Se houve `Message`, `app::update(model, message)` produz o proximo `Model`.
-5. Volta ao passo 1 ate `running_state == Done`.
+4. Se houve `Message`, `app::update(model, message)` produz o proximo `Model` e,
+   opcionalmente, um `Effect` descrevendo o I/O necessario.
+5. `bin::main` executa o `Effect` (unico ponto que toca o disco) e devolve o
+   resultado ao `update` como uma nova `Message`.
+6. Volta ao passo 1 ate `running_state == Done`.
 
 ---
 
@@ -99,7 +102,7 @@ A UI separa **widgets reutilizaveis** de **telas**:
   de render). Ex.: `TitleBanner`, `Menu`, `Footer`, `TextInput`, e futuramente
   `SuggestionPicker`.
 - **`ui/screens/`** - uma tela por modulo. Compoe widgets dentro de um `Layout` e le
-  o `&Model`. Ex.: `main_menu`, `add_menu`, `add`, `add_variation`.
+  o `&Model`. Ex.: `main_menu`, `add_menu`, `add_entry`, e futuramente `add_variation`.
 - **`ui/view.rs`** - despacha para a tela certa conforme `model.flow`.
 
 **TEA e selecao:** widgets de selecao (menu, seletor de sugestao) sao desenhados a
@@ -108,7 +111,37 @@ o `view` puro e a selecao testavel pelo `update`.
 
 ---
 
-## 6. Convencoes de UI
+## 6. Efeitos e persistencia
+
+`update` e puro: nao le nem escreve arquivo. Toda escrita em disco e descrita como
+dado e executada fora dele.
+
+```rust
+pub fn update(model: Model, message: Message) -> (Model, Option<Effect>)
+```
+
+- **`Effect`** e um enum na camada `app` que descreve o I/O desejado (ex.:
+  `SaveDictionary`, `LoadDictionary(PathBuf)`). Nao executa nada, apenas descreve.
+- **`bin::main`** e o unico executor: recebe o `Effect`, chama `domain::dictionary`,
+  e realimenta o loop com uma `Message` de resultado (ex.: `DictionarySaved`,
+  `IoFailed(String)`).
+- **Testes do `update`** continuam puros: assertam o `Effect` devolvido, sem tocar
+  o sistema de arquivos.
+
+Isso mantem a regra de ouro (`update` nunca toca no terminal nem no disco) e deixa
+falha de I/O visivel na FSM em vez de virar `panic` no meio do reducer.
+
+**Escrita transacional (RNF-03):** `Dictionary::save_to` grava num arquivo temporario
+no mesmo diretorio e so entao faz `rename` sobre o destino. O JSON permanece integro
+mesmo se o processo morrer no meio da escrita, e nenhum artefato temporario sobra.
+
+**Formato (RF-05):** o dicionario preserva a ordem original das entradas (serde_json
+com `preserve_order`) e serializa no formato Plover, uma entrada por linha e chaves
+sem indentacao, para manter o diff limpo em dicionarios versionados.
+
+---
+
+## 7. Convencoes de UI
 
 - **Sem borda externa:** layout limpo sobre fundo preto, fiel ao design refinado.
 - **Versao dinamica:** o rodape le a versao de `env!("CARGO_PKG_VERSION")`.
@@ -117,12 +150,13 @@ o `view` puro e a selecao testavel pelo `update`.
 
 ---
 
-## 7. Estrategia de testes
+## 8. Estrategia de testes
 
 | Alvo | Como |
 |------|------|
-| `update` (TEA) | Testes de transicao: dado `Model` + `Message`, asserta o proximo `Model`. Puros, rapidos, sem terminal. |
+| `update` (TEA) | Testes de transicao: dado `Model` + `Message`, asserta o proximo `Model` e o `Effect` devolvido. Puros, rapidos, sem terminal nem disco. |
 | `input` | Mapeia tecla -> `Message` esperada por estado. |
+| persistencia | `save_to` / `load` contra diretorio temporario: round-trip, formato Plover e ausencia de artefato temporario. |
 | `domain` | Testes unitarios das regras (conflito, conjugacao, esteno reduzido, busca). |
 | widgets `ui` | Render contra `ratatui::backend::TestBackend`, assertando o `Buffer` resultante (simbolo de selecao, cor do item ativo, etc.). |
 
@@ -131,7 +165,7 @@ requisitos).
 
 ---
 
-## 8. Dependencias principais
+## 9. Dependencias principais
 
 | Biblioteca | Finalidade |
 |------------|------------|
