@@ -1,5 +1,6 @@
 use crate::domain::entry::Entry;
 use color_eyre::Result;
+use color_eyre::eyre::eyre;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -64,12 +65,32 @@ impl Dictionary {
         }
     }
 
-    pub fn from_json(_json: &str) -> Result<Self> {
-        todo!("RF-05: parse a Plover JSON dictionary preserving entry order")
+    pub fn from_json(json: &str) -> Result<Self> {
+        let parsed: serde_json::Map<String, serde_json::Value> = serde_json::from_str(json)?;
+        let mut dictionary = Self::new();
+        for (steno, value) in parsed {
+            let translation = value
+                .as_str()
+                .ok_or_else(|| eyre!("a entrada \"{steno}\" nao mapeia para uma string"))?;
+            dictionary.insert(steno.clone(), translation);
+        }
+        Ok(dictionary)
     }
 
     pub fn to_json(&self) -> String {
-        todo!("RF-01: serialize to Plover JSON (one entry per line, keys not indented)")
+        let mut json = String::from("{\n");
+        let last = self.entries.len().saturating_sub(1);
+        for (index, entry) in self.entries.iter().enumerate() {
+            json.push_str(&quote(&entry.steno));
+            json.push_str(": ");
+            json.push_str(&quote(&entry.translation));
+            if index < last {
+                json.push(',');
+            }
+            json.push('\n');
+        }
+        json.push_str("}\n");
+        json
     }
 
     pub fn load(_path: &Path) -> Result<Self> {
@@ -83,4 +104,8 @@ impl Dictionary {
     pub fn save_to(&self, _path: &Path) -> Result<()> {
         todo!("RNF-03: atomic write (temp file then rename) to the given path")
     }
+}
+
+fn quote(value: &str) -> String {
+    serde_json::Value::String(value.to_string()).to_string()
 }

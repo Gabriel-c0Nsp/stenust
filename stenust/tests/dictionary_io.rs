@@ -76,3 +76,24 @@ fn atomic_save_leaves_no_temporary_files_behind() {
         "unexpected temp artifacts: {leftovers:?}"
     );
 }
+
+#[test]
+fn rejects_entries_whose_value_is_not_a_string() {
+    let json = "{\n\"S\": 42\n}";
+
+    let result = Dictionary::from_json(json);
+
+    assert!(
+        result.is_err(),
+        "valor nao-string deve virar Err, nao entrada silenciosa"
+    );
+}
+
+#[test]
+fn rejects_malformed_json() {
+    let json = "{\n\"S\": \"sim\"";
+
+    let result = Dictionary::from_json(json);
+
+    assert!(result.is_err(), "JSON truncado deve virar Err");
+}
