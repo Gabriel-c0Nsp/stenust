@@ -10,3 +10,5 @@ serde_json = { version = "1.0.140", features = ["preserve_order"] }
 color-eyre = "0.6.5"
 crossterm = "0.29.0"
 tempfile = "3"
+toml = "0.8"
+dirs = "5"
