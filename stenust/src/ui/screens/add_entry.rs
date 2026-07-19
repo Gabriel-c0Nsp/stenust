@@ -4,7 +4,6 @@ use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
 use crate::app::model::{AddField, AppFlow, Model};
-use crate::domain::conflict::detect_conflict;
 use crate::ui::theme::Theme;
 use crate::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
 use crate::ui::widgets::title_banner::TitleBanner;
@@ -34,13 +33,9 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
 
     frame.render_widget(TitleBanner::new(theme), title_area);
 
-    let conflict = detect_conflict(
-        &model.dictionary,
-        state.steno.value(),
-        state.translation.value(),
-    );
+    let conflict = model.conflicts.first();
 
-    if let Some(ref c) = conflict {
+    if let Some(c) = conflict {
         let line = Line::styled(
             format!("{} = {} (conflitando...)", c.steno, c.existing_translation),
             theme.conflict,

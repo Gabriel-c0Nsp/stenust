@@ -3,6 +3,7 @@ use ratatui::backend::TestBackend;
 use stenust::app::model::{AddEntryState, AddField, AppFlow, Model};
 use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
+use stenust::domain::conflict::detect_conflict;
 use stenust::domain::dictionary::Dictionary;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
@@ -223,12 +224,16 @@ fn add_menu_item_count_matches_reducer_length() {
 fn add_entry_shows_reactive_conflict() {
     let mut dictionary = Dictionary::default();
     dictionary.insert("KAT", "gato");
+    let conflicts = detect_conflict(&dictionary, "KAT", "")
+        .into_iter()
+        .collect::<Vec<_>>();
     let model = Model {
         dictionary,
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: AppTextInput::new("KAT"),
             ..Default::default()
         }),
+        conflicts,
         ..Model::default()
     };
     let theme = Theme::default();

@@ -60,11 +60,13 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.steno = TextInput::new(value);
             }
+            recompute_conflicts(&mut model);
         }
         Message::InputTranslation(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.translation = TextInput::new(value);
             }
+            recompute_conflicts(&mut model);
         }
         Message::SelectCategory(category) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -78,6 +80,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     AddField::Translation => state.translation.apply(op),
                 }
             }
+            recompute_conflicts(&mut model);
         }
         Message::ToggleField => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -127,4 +130,16 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         }
     }
     (model, effect)
+}
+
+fn recompute_conflicts(model: &mut Model) {
+    if let AppFlow::AddingEntry(ref state) = model.flow {
+        model.conflicts = detect_conflict(
+            &model.dictionary,
+            state.steno.value(),
+            state.translation.value(),
+        )
+        .into_iter()
+        .collect();
+    }
 }
