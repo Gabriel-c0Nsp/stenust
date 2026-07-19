@@ -401,3 +401,30 @@ fn footer_shows_zero_entries_for_an_active_dictionary_with_no_entries() {
         "footer must expose a zero count for a typo'd path: {dump}"
     );
 }
+
+#[test]
+fn footer_keeps_the_entry_count_when_the_path_is_too_long_to_fit() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(20, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let path = std::path::PathBuf::from("/home/user/plover/dicionario-principal.json");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, Some(path.as_path()), 4213), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(
+        dump.contains("4213 entradas"),
+        "the count must survive truncation, it is what exposes a wrong path: {dump}"
+    );
+}
