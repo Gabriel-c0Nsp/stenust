@@ -1,6 +1,6 @@
 # Stenust
 
-[![CI](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml/badge.svg)](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml)
+[![CI](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml?query=branch%3Adevelop)
 
 > 🚧 **Em desenvolvimento ativo** — não pronto para uso em produção.
 
