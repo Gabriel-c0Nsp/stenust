@@ -1,7 +1,9 @@
 use crate::domain::entry::Entry;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use tempfile::NamedTempFile;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Dictionary {
@@ -93,16 +95,43 @@ impl Dictionary {
         json
     }
 
-    pub fn load(_path: &Path) -> Result<Self> {
-        todo!("RF-05: load a dictionary file from disk")
+    pub fn load(path: &Path) -> Result<Self> {
+        let json = std::fs::read_to_string(path)?;
+        let mut dictionary = Self::from_json(&json)?;
+        dictionary.path = Some(path.to_path_buf());
+        Ok(dictionary)
+    }
+
+    pub fn open(path: &Path) -> Result<Self> {
+        if path.exists() {
+            return Self::load(path);
+        }
+        Ok(Self {
+            entries: Vec::new(),
+            path: Some(path.to_path_buf()),
+        })
     }
 
     pub fn save(&self) -> Result<()> {
-        todo!("RNF-03: persist to self.path with an atomic write")
+        let path = self
+            .path
+            .as_ref()
+            .ok_or_else(|| eyre!("dicionario sem caminho definido"))?;
+        self.save_to(path)
     }
 
-    pub fn save_to(&self, _path: &Path) -> Result<()> {
-        todo!("RNF-03: atomic write (temp file then rename) to the given path")
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        let parent = match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        std::fs::create_dir_all(parent)?;
+
+        let mut file = NamedTempFile::new_in(parent)?;
+        file.write_all(self.to_json().as_bytes())?;
+        file.flush()?;
+        file.persist(path).map_err(|error| error.error)?;
+        Ok(())
     }
 }
 

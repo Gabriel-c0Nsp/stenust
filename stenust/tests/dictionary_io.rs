@@ -97,3 +97,56 @@ fn rejects_malformed_json() {
 
     assert!(result.is_err(), "truncated JSON should become Err");
 }
+
+#[test]
+fn open_creates_an_empty_dictionary_when_the_file_is_missing() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("ainda-nao-existe.json");
+
+    let dictionary = Dictionary::open(&path).expect("a missing path should open empty");
+
+    assert!(dictionary.is_empty());
+    assert_eq!(dictionary.path(), Some(path.as_path()));
+    assert!(!path.exists(), "open must not create the file");
+}
+
+#[test]
+fn open_loads_an_existing_dictionary() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("dict.json");
+    Dictionary::from_pairs([("S", "sim")])
+        .save_to(&path)
+        .expect("save");
+
+    let dictionary = Dictionary::open(&path).expect("an existing file should load");
+
+    assert_eq!(dictionary.get("S"), Some("sim"));
+    assert_eq!(dictionary.path(), Some(path.as_path()));
+}
+
+#[test]
+fn save_reuses_the_path_captured_on_open() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("dict.json");
+    let mut dictionary = Dictionary::open(&path).expect("open");
+    dictionary.insert("KAT", "gato");
+
+    dictionary
+        .save()
+        .expect("save should reuse the path from open");
+
+    let reloaded = Dictionary::load(&path).expect("load");
+    assert_eq!(reloaded.get("KAT"), Some("gato"));
+}
+
+#[test]
+fn save_without_a_path_is_an_error() {
+    let dictionary = Dictionary::from_pairs([("S", "sim")]);
+
+    let result = dictionary.save();
+
+    assert!(
+        result.is_err(),
+        "a dictionary without a path has nowhere to write"
+    );
+}
