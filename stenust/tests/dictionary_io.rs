@@ -78,6 +78,42 @@ fn atomic_save_leaves_no_temporary_files_behind() {
 }
 
 #[test]
+fn atomic_save_leaves_destination_and_temp_dir_untouched_on_failure() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("dict.json");
+    std::fs::create_dir(&path).expect("create destination directory");
+    let marker = path.join("existing-marker.txt");
+    std::fs::write(&marker, "pre-existing content").expect("write marker file");
+
+    let result = Dictionary::from_pairs([("S", "sim")]).save_to(&path);
+
+    assert!(
+        result.is_err(),
+        "saving to a path occupied by a directory should fail"
+    );
+    assert!(
+        path.is_dir(),
+        "the destination directory must survive a failed save"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&marker).expect("read marker file"),
+        "pre-existing content",
+        "pre-existing content at the destination must be untouched"
+    );
+
+    let entries: Vec<String> = std::fs::read_dir(dir.path())
+        .expect("read temp dir")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        entries,
+        vec!["dict.json".to_string()],
+        "no temp artifact should remain alongside the destination: {entries:?}"
+    );
+}
+
+#[test]
 fn rejects_entries_whose_value_is_not_a_string() {
     let json = "{\n\"S\": 42\n}";
 
