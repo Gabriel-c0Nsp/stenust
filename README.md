@@ -1,5 +1,7 @@
 # Stenust
 
+[![CI](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml/badge.svg)](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml)
+
 > 🚧 **Em desenvolvimento ativo** — não pronto para uso em produção.
 
 Ferramenta TUI (interface textual) em Rust para construção e gerenciamento de dicionários estenográficos em português, no formato JSON. O nome combina *Steno* + *Rust*.
@@ -26,6 +28,13 @@ cargo build --release  # build de produção
 cargo test             # roda a suíte de testes
 cargo clippy           # lint
 cargo fmt              # formatação
+```
+
+As suítes ainda não implementadas ficam marcadas com `#[ignore]`, citando o requisito
+que as desbloqueia. Para ver o que falta na fase RED do TDD:
+
+```bash
+cargo test --no-fail-fast -- --ignored
 ```
 
 ## Documentação
