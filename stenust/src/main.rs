@@ -16,8 +16,14 @@ use stenust::ui::view::view;
 fn main() -> Result<()> {
     color_eyre::install()?;
 
+    let arg = std::env::args().nth(1);
+    if let Some(rejected) = arg.as_deref().filter(|value| value.starts_with('-')) {
+        eprintln!("{}", unrecognized_argument_message(rejected));
+        std::process::exit(1);
+    }
+
     let config = Config::load()?;
-    let Some(path) = resolve_dictionary_path(std::env::args().nth(1), &config) else {
+    let Some(path) = resolve_dictionary_path(arg, &config) else {
         eprintln!("{}", missing_dictionary_message());
         std::process::exit(1);
     };
@@ -31,6 +37,15 @@ fn main() -> Result<()> {
     let result = run(&mut terminal, model);
     ratatui::restore();
     result
+}
+
+fn unrecognized_argument_message(arg: &str) -> String {
+    format!(
+        "stenust: argumento nao reconhecido: {arg}\n\
+         \n\
+         \x20 uso:\n\
+         \x20     stenust [caminho/dicionario.json]"
+    )
 }
 
 fn missing_dictionary_message() -> String {
