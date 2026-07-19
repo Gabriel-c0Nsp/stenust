@@ -59,7 +59,7 @@ fn rejects_entries_whose_value_is_not_a_string() {
 
     assert!(
         result.is_err(),
-        "valor nao-string deve virar Err, nao entrada silenciosa"
+        "a non-string value must be an error, not a silent entry"
     );
 }
 
@@ -69,7 +69,7 @@ fn rejects_malformed_json() {
 
     let result = Dictionary::from_json(json);
 
-    assert!(result.is_err(), "JSON truncado deve virar Err");
+    assert!(result.is_err(), "truncated JSON must be an error");
 }
 ```
 
@@ -100,7 +100,7 @@ Substitua os metodos `from_json` e `to_json` (as duas assinaturas com `todo!()`)
             let translation = value
                 .as_str()
                 .ok_or_else(|| eyre!("a entrada \"{steno}\" nao mapeia para uma string"))?;
-            dictionary.insert(steno.clone(), translation);
+            dictionary.entries.push(Entry::new(steno, translation));
         }
         Ok(dictionary)
     }
@@ -192,11 +192,11 @@ fn open_creates_an_empty_dictionary_when_the_file_is_missing() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("ainda-nao-existe.json");
 
-    let dictionary = Dictionary::open(&path).expect("path ausente deve abrir vazio");
+    let dictionary = Dictionary::open(&path).expect("a missing path should open empty");
 
     assert!(dictionary.is_empty());
     assert_eq!(dictionary.path(), Some(path.as_path()));
-    assert!(!path.exists(), "open nao deve criar o arquivo");
+    assert!(!path.exists(), "open must not create the file");
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn open_loads_an_existing_dictionary() {
         .save_to(&path)
         .expect("save");
 
-    let dictionary = Dictionary::open(&path).expect("arquivo existente deve carregar");
+    let dictionary = Dictionary::open(&path).expect("an existing file should load");
 
     assert_eq!(dictionary.get("S"), Some("sim"));
     assert_eq!(dictionary.path(), Some(path.as_path()));
@@ -220,7 +220,7 @@ fn save_reuses_the_path_captured_on_open() {
     let mut dictionary = Dictionary::open(&path).expect("open");
     dictionary.insert("KAT", "gato");
 
-    dictionary.save().expect("save deve usar o path de open");
+    dictionary.save().expect("save should reuse the path from open");
 
     let reloaded = Dictionary::load(&path).expect("load");
     assert_eq!(reloaded.get("KAT"), Some("gato"));
@@ -232,7 +232,7 @@ fn save_without_a_path_is_an_error() {
 
     let result = dictionary.save();
 
-    assert!(result.is_err(), "dicionario sem path nao tem onde gravar");
+    assert!(result.is_err(), "a dictionary without a path has nowhere to write");
 }
 ```
 
@@ -357,14 +357,14 @@ use stenust::config::{Config, resolve_dictionary_path};
 
 #[test]
 fn parses_a_configured_dictionary_path() {
-    let config = Config::parse("dictionary = \"/tmp/main.json\"").expect("TOML valido");
+    let config = Config::parse("dictionary = \"/tmp/main.json\"").expect("valid TOML should parse");
 
     assert_eq!(config.dictionary, "/tmp/main.json");
 }
 
 #[test]
 fn defaults_to_an_empty_dictionary_when_the_key_is_absent() {
-    let config = Config::parse("").expect("TOML vazio e valido");
+    let config = Config::parse("").expect("empty TOML is valid");
 
     assert_eq!(config, Config::default());
 }
@@ -373,7 +373,7 @@ fn defaults_to_an_empty_dictionary_when_the_key_is_absent() {
 fn rejects_malformed_toml() {
     let result = Config::parse("dictionary = ");
 
-    assert!(result.is_err(), "TOML invalido nao pode virar Default silencioso");
+    assert!(result.is_err(), "malformed TOML must not silently become Default");
 }
 
 #[test]
@@ -381,7 +381,7 @@ fn missing_config_file_becomes_default() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("config.toml");
 
-    let config = Config::load_from(&path).expect("arquivo ausente nao e erro");
+    let config = Config::load_from(&path).expect("a missing config file is not an error");
 
     assert_eq!(config, Config::default());
 }
@@ -447,7 +447,7 @@ fn expands_a_leading_tilde_in_the_configured_path() {
     let resolved = resolve_dictionary_path(None, &config).expect("path");
 
     let home = dirs::home_dir().expect("home dir");
-    assert!(resolved.starts_with(&home), "esperado sob {home:?}: {resolved:?}");
+    assert!(resolved.starts_with(&home), "expected under {home:?}: {resolved:?}");
     assert!(resolved.ends_with("plover/main.json"));
 }
 ```
@@ -646,7 +646,7 @@ fn confirming_a_conflicting_entry_requests_no_save() {
 
     let (model, effect) = update(model, Message::ConfirmEntry);
 
-    assert_eq!(effect, None, "conflito bloqueia a insercao, entao nao ha o que salvar");
+    assert_eq!(effect, None, "a conflict blocks the insert, so there is nothing to save");
     assert_eq!(model.dictionary.get("KAT"), Some("gata"));
 }
 
@@ -799,9 +799,9 @@ fn footer_shows_the_active_dictionary_and_entry_count() {
         .expect("draw");
 
     let dump = terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>();
-    assert!(dump.contains("main.json"), "rodape sem o dicionario ativo: {dump}");
-    assert!(dump.contains("4213 entradas"), "rodape sem a contagem: {dump}");
-    assert!(dump.contains("Gabriel-c0Nsp"), "rodape perdeu o lado direito: {dump}");
+    assert!(dump.contains("main.json"), "footer is missing the active dictionary: {dump}");
+    assert!(dump.contains("4213 entradas"), "footer is missing the entry count: {dump}");
+    assert!(dump.contains("Gabriel-c0Nsp"), "footer lost its right-hand side: {dump}");
 }
 
 #[test]
@@ -819,7 +819,7 @@ fn footer_without_a_dictionary_shows_only_the_right_side() {
 
     let dump = terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>();
     assert!(dump.contains("Gabriel-c0Nsp"));
-    assert!(!dump.contains("entradas"), "sem dicionario nao ha contagem: {dump}");
+    assert!(!dump.contains("entradas"), "no dictionary means no count: {dump}");
 }
 
 #[test]
@@ -837,8 +837,8 @@ fn footer_uses_the_singular_for_a_single_entry() {
         .expect("draw");
 
     let dump = terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>();
-    assert!(dump.contains("1 entrada"), "esperado singular: {dump}");
-    assert!(!dump.contains("1 entradas"), "plural indevido: {dump}");
+    assert!(dump.contains("1 entrada"), "expected the singular form: {dump}");
+    assert!(!dump.contains("1 entradas"), "unexpected plural: {dump}");
 }
 ```
 
