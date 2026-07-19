@@ -433,3 +433,65 @@ fn footer_keeps_the_entry_count_when_the_path_is_too_long_to_fit() {
         "the count must survive truncation, it is what exposes a wrong path: {dump}"
     );
 }
+
+#[test]
+fn footer_wraps_the_author_in_a_terminal_hyperlink() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, None, 0), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+
+    assert!(
+        dump.contains("\x1b]8;;https://github.com/Gabriel-c0Nsp/stenust\x07"),
+        "footer must open an OSC 8 hyperlink on the author"
+    );
+    assert!(
+        dump.contains("\x1b]8;;\x07"),
+        "footer must close the OSC 8 hyperlink"
+    );
+    assert!(
+        dump.contains("Gabriel-c0Nsp"),
+        "the visible author text must survive the escape sequences"
+    );
+}
+
+#[test]
+fn footer_skips_the_hyperlink_when_the_credits_do_not_fit() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(20, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, None, 0), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+
+    assert!(
+        !dump.contains("\x1b]8;;"),
+        "a truncated credits line must not emit a half-written hyperlink: {dump:?}"
+    );
+}
