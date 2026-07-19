@@ -106,6 +106,25 @@ fn the_author_reaches_the_terminal_wrapped_in_osc_8() {
 }
 
 #[test]
+fn the_link_text_is_written_as_one_unbroken_run() {
+    let written = render_footer_to_terminal(80);
+
+    let open = "\x1b]8;;https://github.com/Gabriel-c0Nsp/stenust\x07";
+    let start = written.find(open).expect("opening sequence") + open.len();
+    let end = written[start..]
+        .find("\x1b]8;;\x07")
+        .expect("closing sequence")
+        + start;
+
+    assert_eq!(
+        &written[start..end],
+        "Gabriel-c0Nsp",
+        "a cursor jump between the sequences splits the link and the terminal \
+         stops treating it as one clickable target"
+    );
+}
+
+#[test]
 fn a_narrow_footer_emits_no_hyperlink_at_all() {
     let written = render_footer_to_terminal(20);
 

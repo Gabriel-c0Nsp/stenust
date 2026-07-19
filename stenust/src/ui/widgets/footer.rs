@@ -76,12 +76,16 @@ fn hyperlink_author(buf: &mut Buffer, area: Rect, credits_width: u16) {
 
     let y = area.y;
     let author_x = area.x + area.width - credits_width + CREDITS_PREFIX.len() as u16;
-    let after_author_x = author_x + AUTHOR.len() as u16;
 
-    // Ratatui measures a cell by its whole symbol, so a symbol carrying an escape
-    // sequence makes it skip the next cell. Each patched symbol therefore has to
-    // carry the character it displaces. `tests/footer_terminal_output.rs` asserts
-    // the bytes that actually reach the terminal, and fails if this changes.
-    buf[(author_x, y)].set_symbol(&format!("\x1b]8;;{AUTHOR_URL}\x07{}", &AUTHOR[..2]));
-    buf[(after_author_x, y)].set_symbol(&format!("{HYPERLINK_CLOSE}{}", &CREDITS_GAP[..2]));
+    // The whole link lives in a single cell so no cursor jump can split it: a
+    // terminal only ties the URL to the run it writes while the sequence is open.
+    // The cells the text visually occupies are marked as skipped, otherwise the
+    // backend would redraw them over it. `tests/footer_terminal_output.rs` asserts
+    // the bytes that actually reach the terminal.
+    buf[(author_x, y)].set_symbol(&format!(
+        "\x1b]8;;{AUTHOR_URL}\x07{AUTHOR}{HYPERLINK_CLOSE}"
+    ));
+    for offset in 1..AUTHOR.len() as u16 {
+        buf[(author_x + offset, y)].set_skip(true);
+    }
 }
