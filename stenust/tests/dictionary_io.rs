@@ -85,7 +85,7 @@ fn rejects_entries_whose_value_is_not_a_string() {
 
     assert!(
         result.is_err(),
-        "valor nao-string deve virar Err, nao entrada silenciosa"
+        "non-string value should become Err, not a silent entry"
     );
 }
 
@@ -95,5 +95,5 @@ fn rejects_malformed_json() {
 
     let result = Dictionary::from_json(json);
 
-    assert!(result.is_err(), "JSON truncado deve virar Err");
+    assert!(result.is_err(), "truncated JSON should become Err");
 }

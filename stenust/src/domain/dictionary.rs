@@ -72,7 +72,7 @@ impl Dictionary {
             let translation = value
                 .as_str()
                 .ok_or_else(|| eyre!("a entrada \"{steno}\" nao mapeia para uma string"))?;
-            dictionary.insert(steno.clone(), translation);
+            dictionary.entries.push(Entry::new(steno, translation));
         }
         Ok(dictionary)
     }
