@@ -49,7 +49,7 @@ evento do terminal -> Message -> update(Model, Message) -> Model' -> view(&Model
 
 | Camada | Responsabilidade | Pode depender de |
 |--------|------------------|------------------|
-| `domain` | Regras puras de estenotipia: dicionario, esteno, conflito, conjugacao, busca. Nao conhece UI nem TEA. | nada interno |
+| `domain` | Regras de estenotipia: dicionario (inclui leitura e escrita atomica em disco via `tempfile`), esteno, conflito, conjugacao, busca. Nao conhece UI nem TEA; quem decide quando o I/O acontece continua sendo o `bin`, via `Effect` (secao 6). | nada interno |
 | `app` | `Model` (estado), `Message` (eventos), `update` (reducer puro), `effect` (descricao de I/O), `input` (tecla -> `Message`), `text_input` (campo de texto editavel puro). | `domain` |
 | `config` | Le o TOML de configuracao e resolve o dicionario ativo (argumento de CLI sobre config). Wiring da aplicacao, nao regra de estenotipia. | nada interno |
 | `ui` | `Theme`, widgets reutilizaveis, telas (`screens/`) e o despacho `view`. Le `&Model`, nunca o muta. | `app`, `domain` |
@@ -199,3 +199,6 @@ requisitos).
 | `crossterm` (0.29) | Backend de terminal e eventos |
 | `serde` / `serde_json` | I/O do dicionario JSON (Plover), preservando ordem |
 | `color-eyre` | Relatorio de erros em desenvolvimento |
+| `tempfile` (3) | Escrita atomica do dicionario: grava num arquivo temporario no mesmo diretorio antes do `rename` |
+| `toml` (0.8) | Parse do `config.toml` de configuracao |
+| `dirs` (5) | Resolve o diretorio de configuracao do SO e expande `~` no caminho do dicionario |
