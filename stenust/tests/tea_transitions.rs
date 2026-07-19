@@ -333,3 +333,92 @@ fn navigation_messages_request_no_effect() {
 
     assert_eq!(effect, None);
 }
+
+#[test]
+fn confirm_entry_with_both_fields_empty_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState::default()),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None, "an empty entry must not request a save");
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "an empty entry must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirm_entry_with_empty_steno_and_filled_translation_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            translation: TextInput::new("gato"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None, "an empty steno must not request a save");
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "an empty steno must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirm_entry_with_filled_steno_and_empty_translation_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None, "an empty translation must not request a save");
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "an empty translation must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirm_entry_with_whitespace_only_values_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("   "),
+            translation: TextInput::new("  "),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(
+        effect, None,
+        "whitespace-only values must not request a save"
+    );
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "whitespace-only values must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}

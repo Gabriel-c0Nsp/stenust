@@ -102,13 +102,17 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 None
             };
             if let Some((steno, translation)) = pair {
-                match detect_conflict(&model.dictionary, &steno, &translation) {
-                    Some(conflict) => model.conflicts = vec![conflict],
-                    None => {
-                        model.conflicts.clear();
-                        model.dictionary.insert(steno, translation);
-                        model.flow = AppFlow::AddMenu { selection: 0 };
-                        effect = Some(Effect::SaveDictionary);
+                if steno.trim().is_empty() || translation.trim().is_empty() {
+                    model.conflicts.clear();
+                } else {
+                    match detect_conflict(&model.dictionary, &steno, &translation) {
+                        Some(conflict) => model.conflicts = vec![conflict],
+                        None => {
+                            model.conflicts.clear();
+                            model.dictionary.insert(steno, translation);
+                            model.flow = AppFlow::AddMenu { selection: 0 };
+                            effect = Some(Effect::SaveDictionary);
+                        }
                     }
                 }
             }
