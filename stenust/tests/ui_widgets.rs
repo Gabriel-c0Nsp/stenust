@@ -3,6 +3,7 @@ use ratatui::backend::TestBackend;
 use stenust::app::model::{AddEntryState, AddField, AppFlow, Model};
 use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
+use stenust::domain::conflict::detect_conflict;
 use stenust::domain::dictionary::Dictionary;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
@@ -110,7 +111,7 @@ fn footer_shows_star_message_user_and_version() {
     terminal
         .draw(|f| {
             let area = f.area();
-            f.render_widget(Footer::new(&theme), area);
+            f.render_widget(Footer::new(&theme, None, 0), area);
         })
         .unwrap();
 
@@ -223,12 +224,16 @@ fn add_menu_item_count_matches_reducer_length() {
 fn add_entry_shows_reactive_conflict() {
     let mut dictionary = Dictionary::default();
     dictionary.insert("KAT", "gato");
+    let conflicts = detect_conflict(&dictionary, "KAT", "")
+        .into_iter()
+        .collect::<Vec<_>>();
     let model = Model {
         dictionary,
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: AppTextInput::new("KAT"),
             ..Default::default()
         }),
+        conflicts,
         ..Model::default()
     };
     let theme = Theme::default();
@@ -279,4 +284,152 @@ fn add_entry_without_conflict_has_no_warning() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(!dump.contains("conflitando"));
+}
+
+#[test]
+fn footer_shows_the_active_dictionary_and_entry_count() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let path = std::path::PathBuf::from("/tmp/main.json");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, Some(path.as_path()), 4213), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(
+        dump.contains("main.json"),
+        "footer is missing the active dictionary: {dump}"
+    );
+    assert!(
+        dump.contains("4213 entradas"),
+        "footer is missing the entry count: {dump}"
+    );
+    assert!(
+        dump.contains("Gabriel-c0Nsp"),
+        "footer lost its right-hand side: {dump}"
+    );
+}
+
+#[test]
+fn footer_without_a_dictionary_shows_only_the_right_side() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, None, 0), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(dump.contains("Gabriel-c0Nsp"));
+    assert!(
+        !dump.contains("entradas"),
+        "no dictionary means no count: {dump}"
+    );
+}
+
+#[test]
+fn footer_uses_the_singular_for_a_single_entry() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let path = std::path::PathBuf::from("/tmp/main.json");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, Some(path.as_path()), 1), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(
+        dump.contains("1 entrada"),
+        "expected the singular form: {dump}"
+    );
+    assert!(!dump.contains("1 entradas"), "unexpected plural: {dump}");
+}
+
+#[test]
+fn footer_shows_zero_entries_for_an_active_dictionary_with_no_entries() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let path = std::path::PathBuf::from("/tmp/main.json");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, Some(path.as_path()), 0), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(
+        dump.contains("main.json"),
+        "footer is missing the active dictionary: {dump}"
+    );
+    assert!(
+        dump.contains("0 entradas"),
+        "footer must expose a zero count for a typo'd path: {dump}"
+    );
+}
+
+#[test]
+fn footer_keeps_the_entry_count_when_the_path_is_too_long_to_fit() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(20, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let path = std::path::PathBuf::from("/home/user/plover/dicionario-principal.json");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, Some(path.as_path()), 4213), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(
+        dump.contains("4213 entradas"),
+        "the count must survive truncation, it is what exposes a wrong path: {dump}"
+    );
 }

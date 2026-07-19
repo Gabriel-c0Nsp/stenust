@@ -1,27 +1,33 @@
+use stenust::app::effect::Effect;
 use stenust::app::message::Message;
 use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
-use stenust::app::text_input::TextInput;
+use stenust::app::text_input::{EditOp, TextInput};
 use stenust::app::update::update;
+use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::WordCategory;
+
+fn apply(model: Model, message: Message) -> Model {
+    update(model, message).0
+}
 
 #[test]
 fn quit_message_stops_the_run_loop() {
-    let model = update(Model::default(), Message::Quit);
+    let model = apply(Model::default(), Message::Quit);
 
     assert_eq!(model.running_state, RunningState::Done);
 }
 
 #[test]
 fn start_add_entry_opens_the_add_menu() {
-    let model = update(Model::default(), Message::StartAddEntry);
+    let model = apply(Model::default(), Message::StartAddEntry);
     assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }
 
 #[test]
 fn typing_steno_updates_the_add_entry_state() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuActivate);
-    let model = update(model, Message::InputSteno("KAT".to_string()));
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuActivate);
+    let model = apply(model, Message::InputSteno("KAT".to_string()));
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.steno.value(), "KAT"),
         other => panic!("expected AddingEntry, got {other:?}"),
@@ -30,8 +36,8 @@ fn typing_steno_updates_the_add_entry_state() {
 
 #[test]
 fn selecting_the_verb_category_is_recorded() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuActivate);
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuActivate);
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.category, Some(WordCategory::Verb)),
         other => panic!("expected AddingEntry, got {other:?}"),
@@ -46,7 +52,7 @@ fn skip_flexao_advances_the_pipeline_without_inserting() {
     };
     let entries_before = start.dictionary.len();
 
-    let model = update(start, Message::SkipFlexao);
+    let model = apply(start, Message::SkipFlexao);
 
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.flexao_index, 1),
@@ -67,7 +73,7 @@ fn confirm_entry_inserts_into_the_dictionary() {
         ..Model::default()
     };
 
-    let model = update(start, Message::ConfirmEntry);
+    let model = apply(start, Message::ConfirmEntry);
 
     assert_eq!(model.dictionary.get("KAT"), Some("gato"));
 }
@@ -87,7 +93,7 @@ fn confirm_entry_runs_reactive_conflict_detection() {
         ..Model::default()
     };
 
-    let model = update(start, Message::ConfirmEntry);
+    let model = apply(start, Message::ConfirmEntry);
 
     assert!(
         !model.conflicts.is_empty(),
@@ -97,8 +103,8 @@ fn confirm_entry_runs_reactive_conflict_detection() {
 
 #[test]
 fn updating_the_search_query_filters_reactively() {
-    let model = update(Model::default(), Message::StartSearch);
-    let model = update(model, Message::UpdateSearchQuery("gat".to_string()));
+    let model = apply(Model::default(), Message::StartSearch);
+    let model = apply(model, Message::UpdateSearchQuery("gat".to_string()));
 
     assert!(matches!(model.flow, AppFlow::Searching));
     assert_eq!(model.search_query, "gat");
@@ -106,8 +112,8 @@ fn updating_the_search_query_filters_reactively() {
 
 #[test]
 fn cancel_returns_to_browsing() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::Cancel);
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::Cancel);
 
     assert_eq!(model.flow, AppFlow::Browsing);
 }
@@ -126,21 +132,21 @@ fn cancel_from_adding_entry_returns_to_add_menu_and_clears_conflicts() {
         ..Model::default()
     };
 
-    let model = update(start, Message::ConfirmEntry);
+    let model = apply(start, Message::ConfirmEntry);
     assert!(!model.conflicts.is_empty());
 
-    let model = update(model, Message::Cancel);
+    let model = apply(model, Message::Cancel);
     assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
     assert!(model.conflicts.is_empty());
 }
 
 #[test]
 fn add_menu_navigation_wraps_around() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuDown);
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
     match model.flow {
         AppFlow::AddMenu { selection } => assert_eq!(selection, 0),
         other => panic!("expected AddMenu, got {other:?}"),
@@ -149,9 +155,9 @@ fn add_menu_navigation_wraps_around() {
 
 #[test]
 fn add_menu_substantivo_enters_adding_entry_as_noun() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuActivate);
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuActivate);
     match model.flow {
         AppFlow::AddingEntry(state) => assert_eq!(state.category, Some(WordCategory::Noun)),
         other => panic!("expected AddingEntry, got {other:?}"),
@@ -160,31 +166,31 @@ fn add_menu_substantivo_enters_adding_entry_as_noun() {
 
 #[test]
 fn add_menu_voltar_returns_to_browsing() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuActivate);
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuActivate);
     assert_eq!(model.flow, AppFlow::Browsing);
 }
 
 #[test]
 fn menu_down_advances_selection_with_wraparound() {
-    let model = update(Model::default(), Message::MenuDown);
+    let model = apply(Model::default(), Message::MenuDown);
     assert_eq!(model.menu_selection, 1);
-    let model = update(model, Message::MenuDown);
-    let model = update(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
     assert_eq!(model.menu_selection, 0);
 }
 
 #[test]
 fn menu_up_wraps_to_the_last_item() {
-    let model = update(Model::default(), Message::MenuUp);
+    let model = apply(Model::default(), Message::MenuUp);
     assert_eq!(model.menu_selection, 2);
 }
 
 #[test]
 fn activating_adicionar_enters_the_add_flow() {
-    let model = update(Model::default(), Message::MenuActivate);
+    let model = apply(Model::default(), Message::MenuActivate);
     assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }
 
@@ -194,7 +200,7 @@ fn activating_buscar_enters_search() {
         menu_selection: 1,
         ..Model::default()
     };
-    let model = update(start, Message::MenuActivate);
+    let model = apply(start, Message::MenuActivate);
     assert!(matches!(model.flow, AppFlow::Searching));
 }
 
@@ -204,19 +210,19 @@ fn activating_sair_stops_the_run_loop() {
         menu_selection: 2,
         ..Model::default()
     };
-    let model = update(start, Message::MenuActivate);
+    let model = apply(start, Message::MenuActivate);
     assert_eq!(model.running_state, RunningState::Done);
 }
 
 #[test]
 fn edit_input_types_into_the_focused_field() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuActivate);
-    let model = update(
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuActivate);
+    let model = apply(
         model,
         Message::EditInput(stenust::app::text_input::EditOp::Insert('K')),
     );
-    let model = update(
+    let model = apply(
         model,
         Message::EditInput(stenust::app::text_input::EditOp::Insert('A')),
     );
@@ -228,10 +234,10 @@ fn edit_input_types_into_the_focused_field() {
 
 #[test]
 fn toggle_field_moves_typing_to_the_translation() {
-    let model = update(Model::default(), Message::StartAddEntry);
-    let model = update(model, Message::MenuActivate);
-    let model = update(model, Message::ToggleField);
-    let model = update(
+    let model = apply(Model::default(), Message::StartAddEntry);
+    let model = apply(model, Message::MenuActivate);
+    let model = apply(model, Message::ToggleField);
+    let model = apply(
         model,
         Message::EditInput(stenust::app::text_input::EditOp::Insert('x')),
     );
@@ -258,7 +264,7 @@ fn confirm_entry_blocks_and_keeps_editing_when_conflicting() {
         ..Model::default()
     };
 
-    let model = update(start, Message::ConfirmEntry);
+    let model = apply(start, Message::ConfirmEntry);
 
     assert!(!model.conflicts.is_empty());
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
@@ -276,8 +282,172 @@ fn confirm_entry_without_conflict_returns_to_add_menu() {
         ..Model::default()
     };
 
-    let model = update(start, Message::ConfirmEntry);
+    let model = apply(start, Message::ConfirmEntry);
 
     assert_eq!(model.dictionary.get("KAT"), Some("gato"));
     assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn confirming_a_clean_entry_requests_a_save() {
+    let model = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let (model, effect) = update(model, Message::ConfirmEntry);
+
+    assert_eq!(effect, Some(Effect::SaveDictionary));
+    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+}
+
+#[test]
+fn confirming_a_conflicting_entry_requests_no_save() {
+    let mut dictionary = stenust::domain::dictionary::Dictionary::default();
+    dictionary.insert("KAT", "gata");
+    let model = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let (model, effect) = update(model, Message::ConfirmEntry);
+
+    assert_eq!(
+        effect, None,
+        "a conflict blocks the insert, so there is nothing to save"
+    );
+    assert_eq!(model.dictionary.get("KAT"), Some("gata"));
+}
+
+#[test]
+fn navigation_messages_request_no_effect() {
+    let (_, effect) = update(Model::default(), Message::MenuDown);
+
+    assert_eq!(effect, None);
+}
+
+#[test]
+fn confirm_entry_with_both_fields_empty_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState::default()),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None, "an empty entry must not request a save");
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "an empty entry must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirm_entry_with_empty_steno_and_filled_translation_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            translation: TextInput::new("gato"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None, "an empty steno must not request a save");
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "an empty steno must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirm_entry_with_filled_steno_and_empty_translation_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None, "an empty translation must not request a save");
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "an empty translation must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirm_entry_with_whitespace_only_values_inserts_nothing() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("   "),
+            translation: TextInput::new("  "),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let entries_before = start.dictionary.len();
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(
+        effect, None,
+        "whitespace-only values must not request a save"
+    );
+    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(
+        model.conflicts.is_empty(),
+        "whitespace-only values must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirming_an_incomplete_entry_keeps_an_existing_conflict_visible() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let start = apply(start, Message::EditInput(EditOp::Left));
+    assert!(
+        !start.conflicts.is_empty(),
+        "setup expects the reducer to have detected the conflict"
+    );
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None);
+    assert!(
+        !model.conflicts.is_empty(),
+        "confirming an incomplete entry changes nothing, so the warning must stay"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
 }

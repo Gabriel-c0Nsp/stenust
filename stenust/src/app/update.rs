@@ -1,3 +1,4 @@
+use crate::app::effect::Effect;
 use crate::app::message::Message;
 use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
 use crate::app::text_input::TextInput;
@@ -7,7 +8,8 @@ use crate::domain::entry::WordCategory;
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
 
-pub fn update(mut model: Model, message: Message) -> Model {
+pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
+    let mut effect = None;
     match message {
         Message::Quit => model.running_state = RunningState::Done,
         Message::MenuUp => {
@@ -58,11 +60,13 @@ pub fn update(mut model: Model, message: Message) -> Model {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.steno = TextInput::new(value);
             }
+            recompute_conflicts(&mut model);
         }
         Message::InputTranslation(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.translation = TextInput::new(value);
             }
+            recompute_conflicts(&mut model);
         }
         Message::SelectCategory(category) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -76,6 +80,7 @@ pub fn update(mut model: Model, message: Message) -> Model {
                     AddField::Translation => state.translation.apply(op),
                 }
             }
+            recompute_conflicts(&mut model);
         }
         Message::ToggleField => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -100,12 +105,16 @@ pub fn update(mut model: Model, message: Message) -> Model {
                 None
             };
             if let Some((steno, translation)) = pair {
-                match detect_conflict(&model.dictionary, &steno, &translation) {
-                    Some(conflict) => model.conflicts = vec![conflict],
-                    None => {
-                        model.conflicts.clear();
-                        model.dictionary.insert(steno, translation);
-                        model.flow = AppFlow::AddMenu { selection: 0 };
+                let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
+                if !incomplete {
+                    match detect_conflict(&model.dictionary, &steno, &translation) {
+                        Some(conflict) => model.conflicts = vec![conflict],
+                        None => {
+                            model.conflicts.clear();
+                            model.dictionary.insert(steno, translation);
+                            model.flow = AppFlow::AddMenu { selection: 0 };
+                            effect = Some(Effect::SaveDictionary);
+                        }
                     }
                 }
             }
@@ -119,5 +128,17 @@ pub fn update(mut model: Model, message: Message) -> Model {
             };
         }
     }
-    model
+    (model, effect)
+}
+
+fn recompute_conflicts(model: &mut Model) {
+    if let AppFlow::AddingEntry(ref state) = model.flow {
+        model.conflicts = detect_conflict(
+            &model.dictionary,
+            state.steno.value(),
+            state.translation.value(),
+        )
+        .into_iter()
+        .collect();
+    }
 }
