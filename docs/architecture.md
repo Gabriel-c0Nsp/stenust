@@ -28,28 +28,32 @@ evento do terminal -> Message -> update(Model, Message) -> Model' -> view(&Model
 ```
 +--------------------------------------------------------------+
 | bin :: main                                                  |
-|   ciclo de vida do terminal (init/restore) + loop de eventos |
+|   boot (config -> dicionario) + ciclo de vida do terminal    |
+|   + loop de eventos + execucao de Effect                     |
 |   (sem regra de negocio, sem render proprio)                 |
 +----------------------------+---------------------------------+
                              |
-        +--------------------+--------------------+
-        |                    |                    |
-        v                    v                    v
-+----------------+   +----------------+   +----------------------+
-| lib :: app     |   | lib :: ui      |   | lib :: domain        |
-| model          |   | theme          |   | dictionary, entry    |
-| message        |   | widgets/       |   | steno, conflict      |
-| update (puro)  |   | screens/       |   | conjugation          |
-| input          |   | view           |   | pluralize, search    |
-+----------------+   +----------------+   +----------------------+
+    +-------------------+----+-----+-------------------+
+    |                   |          |                   |
+    v                   v          v                   v
++--------------+ +------------+ +----------------+ +--------------+
+| lib :: app   | | lib :: ui  | | lib :: domain  | | lib::config  |
+| model        | | theme      | | dictionary     | | Config       |
+| message      | | widgets/   | | entry, steno   | | resolucao do |
+| update(puro) | | screens/   | | conflict       | | dicionario   |
+| effect       | | view       | | conjugation    | | ativo        |
+| input        | |            | | pluralize      | |              |
+| text_input   | |            | | search         | |              |
++--------------+ +------------+ +----------------+ +--------------+
 ```
 
 | Camada | Responsabilidade | Pode depender de |
 |--------|------------------|------------------|
 | `domain` | Regras puras de estenotipia: dicionario, esteno, conflito, conjugacao, busca. Nao conhece UI nem TEA. | nada interno |
-| `app` | `Model` (estado), `Message` (eventos), `update` (reducer puro), `input` (tecla -> `Message`), `text_input` (campo de texto editavel puro). | `domain` |
+| `app` | `Model` (estado), `Message` (eventos), `update` (reducer puro), `effect` (descricao de I/O), `input` (tecla -> `Message`), `text_input` (campo de texto editavel puro). | `domain` |
+| `config` | Le o TOML de configuracao e resolve o dicionario ativo (argumento de CLI sobre config). Wiring da aplicacao, nao regra de estenotipia. | nada interno |
 | `ui` | `Theme`, widgets reutilizaveis, telas (`screens/`) e o despacho `view`. Le `&Model`, nunca o muta. | `app`, `domain` |
-| `bin` | Inicializa o terminal, roda o loop (draw, poll, map, update) e executa os `Effect` devolvidos pelo `update` (I/O de disco). | `app`, `ui`, `domain` |
+| `bin` | Resolve e abre o dicionario no boot, inicializa o terminal, roda o loop (draw, poll, map, update) e executa os `Effect` devolvidos pelo `update` (I/O de disco). | `app`, `ui`, `domain`, `config` |
 
 **Regra de ouro:** dependencias apontam para dentro. `domain` nunca importa `ui`.
 `update` nunca toca no terminal. `view` nunca muta o `Model`.
@@ -65,9 +69,14 @@ evento do terminal -> Message -> update(Model, Message) -> Model' -> view(&Model
    por isso vive na lib, nao no bin.
 4. Se houve `Message`, `app::update(model, message)` produz o proximo `Model` e,
    opcionalmente, um `Effect` descrevendo o I/O necessario.
-5. `bin::main` executa o `Effect` (unico ponto que toca o disco) e devolve o
-   resultado ao `update` como uma nova `Message`.
+5. `bin::main` executa o `Effect` (unico ponto que toca o disco). Falha de I/O
+   encerra a aplicacao: o erro sobe, o terminal e restaurado e so entao a mensagem
+   e impressa.
 6. Volta ao passo 1 ate `running_state == Done`.
+
+Antes do passo 1, no boot: `bin::main` le a configuracao, resolve qual dicionario
+abrir e o carrega. Tudo isso acontece **antes** de `ratatui::init()`, para que TOML
+ou JSON invalido aborte sem nunca entrar na tela alternativa do terminal.
 
 ---
 
@@ -120,16 +129,22 @@ dado e executada fora dele.
 pub fn update(model: Model, message: Message) -> (Model, Option<Effect>)
 ```
 
-- **`Effect`** e um enum na camada `app` que descreve o I/O desejado (ex.:
-  `SaveDictionary`, `LoadDictionary(PathBuf)`). Nao executa nada, apenas descreve.
-- **`bin::main`** e o unico executor: recebe o `Effect`, chama `domain::dictionary`,
-  e realimenta o loop com uma `Message` de resultado (ex.: `DictionarySaved`,
-  `IoFailed(String)`).
+- **`Effect`** e um enum na camada `app` que descreve o I/O desejado. Hoje tem uma
+  variante, `SaveDictionary`, sem payload: quem executa le `model.dictionary`, que
+  ja conhece o proprio caminho. Carregar o dicionario dentro do `Effect` clonaria
+  milhares de entradas a cada insercao confirmada.
+- **`bin::main`** e o unico executor: recebe o `Effect` e chama `domain::dictionary`.
+- **Falha de I/O e fatal.** O erro sobe pelo `run`, o `main` restaura o terminal e so
+  entao propaga. Como salvamos apos cada insercao confirmada, o disco ja esta em dia
+  ate a entrada anterior: a perda se limita a entrada corrente, e nao existe estado
+  sujo nem divergencia entre memoria e disco para o usuario raciocinar.
 - **Testes do `update`** continuam puros: assertam o `Effect` devolvido, sem tocar
   o sistema de arquivos.
 
-Isso mantem a regra de ouro (`update` nunca toca no terminal nem no disco) e deixa
-falha de I/O visivel na FSM em vez de virar `panic` no meio do reducer.
+`Option<Effect>` e nao `Vec<Effect>`: nenhuma mensagem precisa de dois efeitos hoje.
+Vira `Vec` quando precisar.
+
+Isso mantem a regra de ouro: `update` nunca toca no terminal nem no disco.
 
 **Escrita transacional (RNF-03):** `Dictionary::save_to` grava num arquivo temporario
 no mesmo diretorio e so entao faz `rename` sobre o destino. O JSON permanece integro
@@ -138,6 +153,17 @@ mesmo se o processo morrer no meio da escrita, e nenhum artefato temporario sobr
 **Formato (RF-05):** o dicionario preserva a ordem original das entradas (serde_json
 com `preserve_order`) e serializa no formato Plover, uma entrada por linha e chaves
 sem indentacao, para manter o diff limpo em dicionarios versionados.
+
+**Dicionario ativo:** resolvido por `config::resolve_dictionary_path`, com precedencia
+argumento de CLI sobre a chave `dictionary` do TOML. Valor vazio nos dois niveis
+equivale a ausente e aborta antes de abrir a TUI, com uma mensagem que ensina as duas
+saidas. O arquivo de config vive em `<dir de config do SO>/stenust/config.toml` e e
+o futuro lar da tabela de flexoes da RF-06. Config ausente nao e erro; TOML invalido e.
+
+Apontar para um arquivo inexistente e legitimo e significa comecar um dicionario novo.
+O custo aceito e que um path digitado errado tambem abre um dicionario vazio, com cara
+de normal. Por isso o rodape exibe o dicionario ativo e a contagem de entradas: e o
+unico sinal que denuncia o engano.
 
 ---
 
