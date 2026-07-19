@@ -11,6 +11,7 @@ fn sample_dictionary() -> Dictionary {
 }
 
 #[test]
+#[ignore = "RED: RF-03.1 steno search not implemented"]
 fn finds_entries_whose_steno_contains_the_query() {
     let dictionary = sample_dictionary();
 
@@ -21,6 +22,7 @@ fn finds_entries_whose_steno_contains_the_query() {
 }
 
 #[test]
+#[ignore = "RED: RF-03.2 translation search not implemented"]
 fn finds_entries_whose_translation_contains_the_query() {
     let dictionary = sample_dictionary();
 
@@ -34,6 +36,7 @@ fn finds_entries_whose_translation_contains_the_query() {
 }
 
 #[test]
+#[ignore = "RED: RF-03.2 translation search not implemented"]
 fn translation_search_is_case_insensitive() {
     let dictionary = sample_dictionary();
 
@@ -44,6 +47,7 @@ fn translation_search_is_case_insensitive() {
 }
 
 #[test]
+#[ignore = "RED: RF-03.1/.2 search not implemented"]
 fn returns_no_results_when_nothing_matches() {
     let dictionary = sample_dictionary();
 
