@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Widget};
 
@@ -29,7 +29,7 @@ impl<'a> Footer<'a> {
         } else {
             "entradas"
         };
-        Some(format!("{} ({} {noun})", path.display(), self.entry_count))
+        Some(format!("({} {noun}) {}", self.entry_count, path.display()))
     }
 }
 
@@ -43,11 +43,19 @@ impl Widget for Footer<'_> {
         ])
         .right_aligned();
 
-        Paragraph::new(credits).render(area, buf);
+        let active = self.active_dictionary();
+        let dictionary_line =
+            active.map(|text| Line::from(Span::styled(text, self.theme.description)));
+        let dictionary_width = dictionary_line.as_ref().map(Line::width).unwrap_or(0) as u16;
 
-        if let Some(active) = self.active_dictionary() {
-            let line = Line::from(Span::styled(active, self.theme.description));
-            Paragraph::new(line).render(area, buf);
+        let [dictionary_area, credits_area] =
+            Layout::horizontal([Constraint::Length(dictionary_width), Constraint::Min(0)])
+                .areas(area);
+
+        Paragraph::new(credits).render(credits_area, buf);
+
+        if let Some(line) = dictionary_line {
+            Paragraph::new(line).render(dictionary_area, buf);
         }
     }
 }

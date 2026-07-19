@@ -370,3 +370,34 @@ fn footer_uses_the_singular_for_a_single_entry() {
     );
     assert!(!dump.contains("1 entradas"), "unexpected plural: {dump}");
 }
+
+#[test]
+fn footer_shows_zero_entries_for_an_active_dictionary_with_no_entries() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 1);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let path = std::path::PathBuf::from("/tmp/main.json");
+
+    terminal
+        .draw(|f| {
+            let area = f.area();
+            f.render_widget(Footer::new(&theme, Some(path.as_path()), 0), area);
+        })
+        .expect("draw");
+
+    let dump = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(
+        dump.contains("main.json"),
+        "footer is missing the active dictionary: {dump}"
+    );
+    assert!(
+        dump.contains("0 entradas"),
+        "footer must expose a zero count for a typo'd path: {dump}"
+    );
+}
