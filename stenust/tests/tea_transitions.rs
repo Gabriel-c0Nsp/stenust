@@ -1,8 +1,9 @@
 use stenust::app::effect::Effect;
 use stenust::app::message::Message;
 use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
-use stenust::app::text_input::TextInput;
+use stenust::app::text_input::{EditOp, TextInput};
 use stenust::app::update::update;
+use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::WordCategory;
 
 fn apply(model: Model, message: Message) -> Model {
@@ -419,6 +420,34 @@ fn confirm_entry_with_whitespace_only_values_inserts_nothing() {
     assert!(
         model.conflicts.is_empty(),
         "whitespace-only values must not be reported as a conflict"
+    );
+    assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+#[test]
+fn confirming_an_incomplete_entry_keeps_an_existing_conflict_visible() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let start = apply(start, Message::EditInput(EditOp::Left));
+    assert!(
+        !start.conflicts.is_empty(),
+        "setup expects the reducer to have detected the conflict"
+    );
+
+    let (model, effect) = update(start, Message::ConfirmEntry);
+
+    assert_eq!(effect, None);
+    assert!(
+        !model.conflicts.is_empty(),
+        "confirming an incomplete entry changes nothing, so the warning must stay"
     );
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
 }

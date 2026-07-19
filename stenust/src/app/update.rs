@@ -105,9 +105,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 None
             };
             if let Some((steno, translation)) = pair {
-                if steno.trim().is_empty() || translation.trim().is_empty() {
-                    model.conflicts.clear();
-                } else {
+                let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
+                if !incomplete {
                     match detect_conflict(&model.dictionary, &steno, &translation) {
                         Some(conflict) => model.conflicts = vec![conflict],
                         None => {
