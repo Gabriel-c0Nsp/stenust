@@ -1151,7 +1151,7 @@ Run:
 cargo test --test conflict_detection --test config --test dictionary_io --test input_mapping --test tea_transitions --test text_input --test ui_widgets 2>&1 | grep "test result"
 ```
 
-Expected: sete linhas `test result: ok`, somando 76 testes (5 + 10 + 11 + 6 + 25 + 7 + 12).
+Expected: sete linhas `test result: ok`, somando 81 testes (5 + 10 + 12 + 7 + 25 + 7 + 15).
 
 Nao rode `cargo test` sem alvo. `conjugation`, `pluralization`, `search` e `steno_representation` continuam RED por design.
 
@@ -1201,8 +1201,8 @@ Expected: apenas arquivos sob `stenust/src/`, `stenust/tests/`, `stenust/Cargo.t
 |---|---|---|
 | `conflict_detection` | 5 | 5 |
 | `config` | nao existe | 10 |
-| `dictionary_io` | 0 de 5 (RED) | 11 |
-| `input_mapping` | 6 | 6 |
+| `dictionary_io` | 0 de 5 (RED) | 12 |
+| `input_mapping` | 7 | 7 |
 | `tea_transitions` | 22 | 25 |
 | `text_input` | 7 | 7 |
 | `ui_widgets` | 12 | 15 |
