@@ -168,7 +168,7 @@ Implementa `load`, `save`, `save_to` e a nova `open`. Fecha os 2 testes RED rest
 
 - [ ] **Step 1: Promover `tempfile` a dependencia**
 
-Em `stenust/Cargo.toml`, adicione `tempfile = "3"` na secao `[dependencies]`, mantendo tambem a entrada em `[dev-dependencies]`:
+Em `stenust/Cargo.toml`, mova `tempfile` de `[dev-dependencies]` para `[dependencies]`. A secao `[dev-dependencies]` fica vazia e deve ser removida:
 
 ```toml
 [dependencies]
@@ -178,10 +178,9 @@ serde_json = { version = "1.0.140", features = ["preserve_order"] }
 color-eyre = "0.6.5"
 crossterm = "0.29.0"
 tempfile = "3"
-
-[dev-dependencies]
-tempfile = "3"
 ```
+
+Nao duplique a entrada nas duas secoes. Dependencias normais ja ficam disponiveis para os testes de integracao; repetir em `[dev-dependencies]` seria redundante.
 
 - [ ] **Step 2: Escrever os testes novos**
 
@@ -455,13 +454,7 @@ fn expands_a_leading_tilde_in_the_configured_path() {
 
 Nenhum teste chama `Config::load()`: ela resolveria o diretorio de config real do usuario. A suite exercita apenas `parse` e `load_from`, ambos isolados.
 
-`dirs` precisa estar acessivel ao teste. Como ja e dependencia normal do pacote (Step 1), adicione tambem em `[dev-dependencies]` para o `use dirs::home_dir` do teste funcionar:
-
-```toml
-[dev-dependencies]
-tempfile = "3"
-dirs = "5"
-```
+`dirs` e `tempfile` ja sao dependencias normais do pacote (Step 1 desta task e Task 2), entao o teste as usa sem nenhuma entrada adicional no `Cargo.toml`.
 
 - [ ] **Step 3: Rodar para confirmar que falha**
 
