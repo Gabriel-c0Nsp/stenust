@@ -27,6 +27,13 @@ pub struct AddEntryState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SearchState {
+    pub query: TextInput,
+    pub results: Vec<usize>,
+    pub scroll: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum AppFlow {
     #[default]
     Browsing,
@@ -35,7 +42,7 @@ pub enum AppFlow {
     },
     AddingEntry(AddEntryState),
     ResolvingConflict,
-    Searching,
+    Searching(SearchState),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -44,6 +51,5 @@ pub struct Model {
     pub dictionary: Dictionary,
     pub flow: AppFlow,
     pub menu_selection: usize,
-    pub search_query: String,
     pub conflicts: Vec<Conflict>,
 }
