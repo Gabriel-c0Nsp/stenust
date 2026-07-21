@@ -1,12 +1,14 @@
 use crate::app::effect::Effect;
 use crate::app::message::Message;
-use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
+use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState, SearchState};
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::detect_conflict;
 use crate::domain::entry::WordCategory;
+use crate::domain::search::search;
 
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
+pub const PAGE_STEP: usize = 10;
 
 pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
     let mut effect = None;
@@ -30,7 +32,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             if model.flow == AppFlow::Browsing {
                 match model.menu_selection {
                     0 => model.flow = AppFlow::AddMenu { selection: 0 },
-                    1 => model.flow = AppFlow::Searching,
+                    1 => {
+                        model.flow = AppFlow::Searching(SearchState::default());
+                        recompute_search(&mut model, true);
+                    }
                     2 => model.running_state = RunningState::Done,
                     _ => {}
                 }
@@ -55,7 +60,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             }
         }
         Message::StartAddEntry => model.flow = AppFlow::AddMenu { selection: 0 },
-        Message::StartSearch => model.flow = AppFlow::Searching,
+        Message::StartSearch => {
+            model.flow = AppFlow::Searching(SearchState::default());
+            recompute_search(&mut model, true);
+        }
         Message::InputSteno(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.steno = TextInput::new(value);
@@ -74,13 +82,24 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             }
         }
         Message::EditInput(op) => {
-            if let AppFlow::AddingEntry(state) = &mut model.flow {
-                match state.focused {
+            let previous_query = match &model.flow {
+                AppFlow::Searching(state) => Some(state.query.value().to_string()),
+                _ => None,
+            };
+            match &mut model.flow {
+                AppFlow::AddingEntry(state) => match state.focused {
                     AddField::Steno => state.steno.apply(op),
                     AddField::Translation => state.translation.apply(op),
-                }
+                },
+                AppFlow::Searching(state) => state.query.apply(op),
+                _ => {}
             }
             recompute_conflicts(&mut model);
+            let query_changed = match &model.flow {
+                AppFlow::Searching(state) => previous_query.as_deref() != Some(state.query.value()),
+                _ => true,
+            };
+            recompute_search(&mut model, query_changed);
         }
         Message::ToggleField => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -119,7 +138,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 }
             }
         }
-        Message::UpdateSearchQuery(query) => model.search_query = query,
+        Message::ScrollUp => scroll_by(&mut model, -1),
+        Message::ScrollDown => scroll_by(&mut model, 1),
+        Message::ScrollPageUp => scroll_by(&mut model, -(PAGE_STEP as isize)),
+        Message::ScrollPageDown => scroll_by(&mut model, PAGE_STEP as isize),
         Message::Cancel => {
             model.conflicts.clear();
             model.flow = match model.flow {
@@ -140,5 +162,25 @@ fn recompute_conflicts(model: &mut Model) {
         )
         .into_iter()
         .collect();
+    }
+}
+
+fn recompute_search(model: &mut Model, reset_scroll: bool) {
+    let results = match &model.flow {
+        AppFlow::Searching(state) => search(&model.dictionary, state.query.value()),
+        _ => return,
+    };
+    if let AppFlow::Searching(state) = &mut model.flow {
+        state.results = results;
+        if reset_scroll {
+            state.scroll = 0;
+        }
+    }
+}
+
+fn scroll_by(model: &mut Model, delta: isize) {
+    if let AppFlow::Searching(state) = &mut model.flow {
+        let last = state.results.len().saturating_sub(1) as isize;
+        state.scroll = (state.scroll as isize + delta).clamp(0, last) as usize;
     }
 }

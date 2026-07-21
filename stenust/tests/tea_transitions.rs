@@ -102,15 +102,6 @@ fn confirm_entry_runs_reactive_conflict_detection() {
 }
 
 #[test]
-fn updating_the_search_query_filters_reactively() {
-    let model = apply(Model::default(), Message::StartSearch);
-    let model = apply(model, Message::UpdateSearchQuery("gat".to_string()));
-
-    assert!(matches!(model.flow, AppFlow::Searching));
-    assert_eq!(model.search_query, "gat");
-}
-
-#[test]
 fn cancel_returns_to_browsing() {
     let model = apply(Model::default(), Message::StartAddEntry);
     let model = apply(model, Message::Cancel);
@@ -201,7 +192,7 @@ fn activating_buscar_enters_search() {
         ..Model::default()
     };
     let model = apply(start, Message::MenuActivate);
-    assert!(matches!(model.flow, AppFlow::Searching));
+    assert!(matches!(model.flow, AppFlow::Searching(_)));
 }
 
 #[test]
@@ -450,4 +441,114 @@ fn confirming_an_incomplete_entry_keeps_an_existing_conflict_visible() {
         "confirming an incomplete entry changes nothing, so the warning must stay"
     );
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+}
+
+fn searching_state(model: &Model) -> &stenust::app::model::SearchState {
+    match &model.flow {
+        AppFlow::Searching(state) => state,
+        other => panic!("expected Searching, got {other:?}"),
+    }
+}
+
+fn model_with_dictionary() -> Model {
+    Model {
+        dictionary: Dictionary::from_pairs([
+            ("KAT", "gato"),
+            ("KATS", "gatos"),
+            ("KAU", "cao"),
+            ("KOR", "correr"),
+        ]),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn entering_search_lists_the_whole_dictionary() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+
+    assert_eq!(searching_state(&model).results, vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn activating_the_search_menu_item_also_lists_everything() {
+    let mut model = model_with_dictionary();
+    model.menu_selection = 1;
+
+    let model = apply(model, Message::MenuActivate);
+
+    assert_eq!(searching_state(&model).results, vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn typing_filters_the_results() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+    let model = apply(model, Message::EditInput(EditOp::Insert('g')));
+    let model = apply(model, Message::EditInput(EditOp::Insert('a')));
+    let model = apply(model, Message::EditInput(EditOp::Insert('t')));
+
+    let state = searching_state(&model);
+    assert_eq!(state.query.value(), "gat");
+    assert_eq!(state.results, vec![0, 1]);
+}
+
+#[test]
+fn typing_resets_the_scroll() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+    let model = apply(model, Message::ScrollDown);
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::Insert('g')));
+
+    assert_eq!(searching_state(&model).scroll, 0);
+}
+
+#[test]
+fn cursor_movement_leaves_the_scroll_unchanged() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+    let model = apply(model, Message::ScrollDown);
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::Left));
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::Home));
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::End));
+    assert_eq!(searching_state(&model).scroll, 1);
+}
+
+#[test]
+fn scrolling_stops_at_both_ends() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+
+    let model = apply(model, Message::ScrollUp);
+    assert_eq!(searching_state(&model).scroll, 0);
+
+    let model = apply(model, Message::ScrollPageDown);
+    assert_eq!(searching_state(&model).scroll, 3);
+
+    let model = apply(model, Message::ScrollDown);
+    assert_eq!(searching_state(&model).scroll, 3);
+}
+
+#[test]
+fn scrolling_an_empty_result_set_stays_at_zero() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+    let model = apply(model, Message::EditInput(EditOp::Insert('z')));
+    assert!(searching_state(&model).results.is_empty());
+
+    let model = apply(model, Message::ScrollDown);
+
+    assert_eq!(searching_state(&model).scroll, 0);
+}
+
+#[test]
+fn cancel_leaves_search_without_quitting_the_app() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+
+    let model = apply(model, Message::Cancel);
+
+    assert_eq!(model.flow, AppFlow::Browsing);
+    assert_eq!(model.running_state, RunningState::Running);
 }

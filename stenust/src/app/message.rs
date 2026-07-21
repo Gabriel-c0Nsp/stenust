@@ -17,6 +17,9 @@ pub enum Message {
     SkipFlexao,
     ConfirmEntry,
     StartSearch,
-    UpdateSearchQuery(String),
+    ScrollUp,
+    ScrollDown,
+    ScrollPageUp,
+    ScrollPageDown,
     Cancel,
 }

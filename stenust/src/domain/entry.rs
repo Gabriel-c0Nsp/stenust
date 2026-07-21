@@ -21,3 +21,7 @@ impl Entry {
         }
     }
 }
+
+pub fn quote(value: &str) -> String {
+    serde_json::Value::String(value.to_string()).to_string()
+}

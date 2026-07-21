@@ -1,6 +1,7 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use stenust::app::model::{AddEntryState, AddField, AppFlow, Model};
+use ratatui::layout::Rect;
+use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, SearchState};
 use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
 use stenust::domain::conflict::detect_conflict;
@@ -8,7 +9,7 @@ use stenust::domain::dictionary::Dictionary;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
-use stenust::ui::widgets::text_input::{InputVisual, TextInput};
+use stenust::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
 use stenust::ui::widgets::title_banner::TitleBanner;
 
 #[test]
@@ -187,6 +188,23 @@ fn text_input_border_color_reflects_visual_state() {
 }
 
 #[test]
+fn cursor_position_clamps_to_the_input_box_when_the_query_overflows() {
+    let state = TextInputState::new("a".repeat(29));
+    let area = Rect::new(0, 0, 30, 3);
+
+    let (cx, cy) = cursor_position(area, &state);
+
+    assert!(
+        cx < area.x + area.width,
+        "cursor x {cx} escaped the input box (area x={}, width={})",
+        area.x,
+        area.width
+    );
+    assert_eq!(cx, area.x + area.width.saturating_sub(2));
+    assert_eq!(cy, area.y + 1);
+}
+
+#[test]
 fn add_menu_screen_shows_category_options() {
     let model = Model {
         flow: AppFlow::AddMenu { selection: 0 },
@@ -284,6 +302,74 @@ fn add_entry_without_conflict_has_no_warning() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(!dump.contains("conflitando"));
+}
+
+fn dump_screen(model: &Model, theme: &Theme) -> String {
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::search::render(model, theme, f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn search_screen_shows_plural_count_hint_and_no_title_banner() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+    let model = Model {
+        dictionary,
+        flow: AppFlow::Searching(SearchState {
+            results: vec![0, 1],
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let theme = Theme::default();
+
+    let dump = dump_screen(&model, &theme);
+
+    assert!(
+        dump.contains("2 resultados"),
+        "missing plural count line: {dump}"
+    );
+    assert!(
+        dump.contains("Voltar: <Esc>   Rolar: <setas>"),
+        "missing hint line: {dump}"
+    );
+    assert!(
+        !dump.contains("███████╗"),
+        "search screen must not render the title banner: {dump}"
+    );
+}
+
+#[test]
+fn search_screen_uses_the_singular_count_for_one_result() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+    let model = Model {
+        dictionary,
+        flow: AppFlow::Searching(SearchState {
+            results: vec![0],
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let theme = Theme::default();
+
+    let dump = dump_screen(&model, &theme);
+
+    assert!(dump.contains("1 resultado"), "missing count line: {dump}");
+    assert!(
+        !dump.contains("1 resultados"),
+        "unexpected plural for a single result: {dump}"
+    );
 }
 
 #[test]
@@ -494,4 +580,96 @@ fn footer_skips_the_hyperlink_when_the_credits_do_not_fit() {
         !dump.contains("\x1b]8;;"),
         "a truncated credits line must not emit a half-written hyperlink: {dump:?}"
     );
+}
+
+fn render_result_list(
+    dictionary: &Dictionary,
+    results: &[usize],
+    scroll: usize,
+    width: u16,
+    height: u16,
+) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            f.render_widget(
+                stenust::ui::widgets::result_list::ResultList::new(
+                    dictionary, results, scroll, &theme,
+                ),
+                f.area(),
+            );
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn result_list_renders_entries_in_json_style_without_a_trailing_comma() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+
+    let rows = render_result_list(&dictionary, &[0, 1], 0, 40, 2);
+
+    assert!(rows[0].contains(r#""KAT": "gato""#), "rows = {rows:?}");
+    assert!(rows[0].ends_with(r#""gato""#), "rows = {rows:?}");
+    assert!(rows[1].contains(r#""KATS": "gatos""#), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_numbers_rows_from_the_second_file_line() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+
+    let rows = render_result_list(&dictionary, &[0, 1], 0, 40, 2);
+
+    assert!(rows[0].trim_start().starts_with("2 "), "rows = {rows:?}");
+    assert!(rows[1].trim_start().starts_with("3 "), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_skips_the_scrolled_rows() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+
+    let rows = render_result_list(&dictionary, &[0, 1], 1, 40, 2);
+
+    assert!(rows[0].contains(r#""KATS""#), "rows = {rows:?}");
+    assert!(rows[1].is_empty(), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_renders_only_the_filtered_indices() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos"), ("KAU", "cao")]);
+
+    let rows = render_result_list(&dictionary, &[2], 0, 40, 2);
+
+    assert!(rows[0].contains(r#""KAU": "cao""#), "rows = {rows:?}");
+    assert!(rows[0].trim_start().starts_with("4 "), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_escapes_quotes_inside_the_value() {
+    let dictionary = Dictionary::from_pairs([("KWOT", "\"cita\"")]);
+
+    let rows = render_result_list(&dictionary, &[0], 0, 40, 1);
+
+    assert!(rows[0].contains(r#""\"cita\"""#), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_reports_an_empty_result_set() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato")]);
+
+    let rows = render_result_list(&dictionary, &[], 0, 40, 1);
+
+    assert_eq!(rows[0], "nenhum resultado");
 }

@@ -56,5 +56,7 @@ impl Widget for TextInput<'_> {
 pub fn cursor_position(area: Rect, state: &TextInputState) -> (u16, u16) {
     let prefix = &state.value()[..state.cursor_byte()];
     let width = Span::raw(prefix).width() as u16;
-    (area.x + 1 + width, area.y + 1)
+    let max_x = area.x + area.width.saturating_sub(2);
+    let x = (area.x + 1 + width).min(max_x);
+    (x, area.y + 1)
 }

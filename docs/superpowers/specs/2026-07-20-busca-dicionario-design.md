@@ -189,7 +189,7 @@ por `model.flow`.
 | gatilho | efeito |
 |---|---|
 | entrada em `Searching` (`MenuActivate` na opcao 1, ou `StartSearch`) | monta `SearchState` e roda `recompute_search`, deixando `results` com todos os indices |
-| `EditInput(op)` em `Searching` | aplica em `state.query`, recomputa `results`, zera `scroll` |
+| `EditInput(op)` em `Searching` | aplica em `state.query`, recomputa `results`, zera `scroll` so se o texto da query mudou |
 | `ScrollUp` / `ScrollDown` | `scroll` mais ou menos 1, limitado |
 | `ScrollPageUp` / `ScrollPageDown` | `scroll` mais ou menos `PAGE_STEP`, limitado |
 | `Cancel` | ja cai no ramo `_ => Browsing` existente, sem mudanca |
