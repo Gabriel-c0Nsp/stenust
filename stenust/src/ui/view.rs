@@ -12,7 +12,7 @@ pub fn view(model: &Model, frame: &mut Frame) {
         AppFlow::AddMenu { .. } => add_menu::render(model, &theme, frame),
         AppFlow::AddingEntry(_) => add_entry::render(model, &theme, frame),
         AppFlow::Searching(_) => search::render(model, &theme, frame),
-        _ => placeholder(frame),
+        AppFlow::ResolvingConflict => placeholder(frame),
     }
 }
 
