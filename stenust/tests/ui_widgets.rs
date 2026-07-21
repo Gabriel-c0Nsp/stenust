@@ -1,5 +1,6 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
+use ratatui::layout::Rect;
 use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, SearchState};
 use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
@@ -8,7 +9,7 @@ use stenust::domain::dictionary::Dictionary;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
-use stenust::ui::widgets::text_input::{InputVisual, TextInput};
+use stenust::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
 use stenust::ui::widgets::title_banner::TitleBanner;
 
 #[test]
@@ -184,6 +185,23 @@ fn text_input_border_color_reflects_visual_state() {
         .map(|x| buf.cell((x, 1)).unwrap().symbol().to_string())
         .collect();
     assert!(row1.contains("hi"));
+}
+
+#[test]
+fn cursor_position_clamps_to_the_input_box_when_the_query_overflows() {
+    let state = TextInputState::new("a".repeat(29));
+    let area = Rect::new(0, 0, 30, 3);
+
+    let (cx, cy) = cursor_position(area, &state);
+
+    assert!(
+        cx < area.x + area.width,
+        "cursor x {cx} escaped the input box (area x={}, width={})",
+        area.x,
+        area.width
+    );
+    assert_eq!(cx, area.x + area.width.saturating_sub(2));
+    assert_eq!(cy, area.y + 1);
 }
 
 #[test]
