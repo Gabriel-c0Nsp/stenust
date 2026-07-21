@@ -1,6 +1,6 @@
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use stenust::app::model::{AddEntryState, AddField, AppFlow, Model};
+use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, SearchState};
 use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
 use stenust::domain::conflict::detect_conflict;
@@ -284,6 +284,74 @@ fn add_entry_without_conflict_has_no_warning() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(!dump.contains("conflitando"));
+}
+
+fn dump_screen(model: &Model, theme: &Theme) -> String {
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::search::render(model, theme, f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn search_screen_shows_plural_count_hint_and_no_title_banner() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+    let model = Model {
+        dictionary,
+        flow: AppFlow::Searching(SearchState {
+            results: vec![0, 1],
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let theme = Theme::default();
+
+    let dump = dump_screen(&model, &theme);
+
+    assert!(
+        dump.contains("2 resultados"),
+        "missing plural count line: {dump}"
+    );
+    assert!(
+        dump.contains("Voltar: <Esc>   Rolar: <setas>"),
+        "missing hint line: {dump}"
+    );
+    assert!(
+        !dump.contains("███████╗"),
+        "search screen must not render the title banner: {dump}"
+    );
+}
+
+#[test]
+fn search_screen_uses_the_singular_count_for_one_result() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+    let model = Model {
+        dictionary,
+        flow: AppFlow::Searching(SearchState {
+            results: vec![0],
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let theme = Theme::default();
+
+    let dump = dump_screen(&model, &theme);
+
+    assert!(dump.contains("1 resultado"), "missing count line: {dump}");
+    assert!(
+        !dump.contains("1 resultados"),
+        "unexpected plural for a single result: {dump}"
+    );
 }
 
 #[test]
