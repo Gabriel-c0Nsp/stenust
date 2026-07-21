@@ -1,5 +1,5 @@
 use stenust::domain::dictionary::Dictionary;
-use stenust::domain::search::{search_by_steno, search_by_translation};
+use stenust::domain::search::{matches, search, search_by_steno, search_by_translation};
 
 fn sample_dictionary() -> Dictionary {
     Dictionary::from_pairs([
@@ -11,7 +11,6 @@ fn sample_dictionary() -> Dictionary {
 }
 
 #[test]
-#[ignore = "RED: RF-03.1 steno search not implemented"]
 fn finds_entries_whose_steno_contains_the_query() {
     let dictionary = sample_dictionary();
 
@@ -22,7 +21,6 @@ fn finds_entries_whose_steno_contains_the_query() {
 }
 
 #[test]
-#[ignore = "RED: RF-03.2 translation search not implemented"]
 fn finds_entries_whose_translation_contains_the_query() {
     let dictionary = sample_dictionary();
 
@@ -36,21 +34,101 @@ fn finds_entries_whose_translation_contains_the_query() {
 }
 
 #[test]
-#[ignore = "RED: RF-03.2 translation search not implemented"]
 fn translation_search_is_case_insensitive() {
     let dictionary = sample_dictionary();
 
-    let results = search_by_translation(&dictionary, "GATO");
+    let results = search_by_translation(&dictionary, "CORRER");
 
     assert_eq!(results.len(), 1);
-    assert_eq!(results[0].translation, "gato");
+    assert_eq!(results[0].translation, "correr");
 }
 
 #[test]
-#[ignore = "RED: RF-03.1/.2 search not implemented"]
+fn steno_search_is_case_insensitive() {
+    let dictionary = sample_dictionary();
+
+    let results = search_by_steno(&dictionary, "kor");
+
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].steno, "KOR");
+}
+
+#[test]
 fn returns_no_results_when_nothing_matches() {
     let dictionary = sample_dictionary();
 
     assert!(search_by_steno(&dictionary, "ZZZ").is_empty());
     assert!(search_by_translation(&dictionary, "xyz").is_empty());
+}
+
+#[test]
+fn unified_search_matches_either_field() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("SKWR", "kata"), ("PWEU", "bebo")]);
+
+    assert_eq!(search(&dictionary, "kat"), vec![0, 1]);
+}
+
+#[test]
+fn empty_query_returns_every_entry() {
+    let dictionary = sample_dictionary();
+
+    assert_eq!(search(&dictionary, ""), vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn plain_query_matches_accented_and_unaccented_forms() {
+    let dictionary = Dictionary::from_pairs([
+        ("SKTA*EUBP", "distancia"),
+        ("SKTAEUBPS", "distância"),
+        ("KAT", "gato"),
+    ]);
+
+    assert_eq!(search(&dictionary, "distancia"), vec![0, 1]);
+}
+
+#[test]
+fn accented_query_matches_only_the_accented_form() {
+    let dictionary =
+        Dictionary::from_pairs([("SKTA*EUBP", "distancia"), ("SKTAEUBPS", "distância")]);
+
+    assert_eq!(search(&dictionary, "distância"), vec![1]);
+}
+
+#[test]
+fn cedilla_folds_to_c_for_a_plain_query() {
+    let dictionary = Dictionary::from_pairs([("SKAUS", "execução"), ("KAT", "gato")]);
+
+    assert_eq!(search(&dictionary, "execucao"), vec![0]);
+}
+
+#[test]
+fn plover_operators_are_searchable_content() {
+    let dictionary = Dictionary::from_pairs([("EUWPHS", "{^i^}"), ("KAT", "gato")]);
+
+    assert_eq!(search(&dictionary, "{^"), vec![0]);
+}
+
+#[test]
+fn json_separators_do_not_match_every_entry() {
+    let dictionary = Dictionary::from_pairs([
+        ("KAT", "gato"),
+        ("PHRO*R", "{PLOVER:TOGGLE}"),
+        ("KAU", "cao"),
+    ]);
+
+    assert_eq!(search(&dictionary, ":"), vec![1]);
+}
+
+#[test]
+fn quotes_only_match_when_they_are_part_of_the_value() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KWOT", "\"citacao\"")]);
+
+    assert_eq!(search(&dictionary, "\""), vec![1]);
+}
+
+#[test]
+fn matches_is_case_and_accent_aware() {
+    assert!(matches("distância", "DISTANCIA"));
+    assert!(!matches("distancia", "distância"));
+    assert!(matches("{PLOVER:TOGGLE}", ":"));
 }
