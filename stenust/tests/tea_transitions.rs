@@ -503,6 +503,22 @@ fn typing_resets_the_scroll() {
 }
 
 #[test]
+fn cursor_movement_leaves_the_scroll_unchanged() {
+    let model = apply(model_with_dictionary(), Message::StartSearch);
+    let model = apply(model, Message::ScrollDown);
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::Left));
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::Home));
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::EditInput(EditOp::End));
+    assert_eq!(searching_state(&model).scroll, 1);
+}
+
+#[test]
 fn scrolling_stops_at_both_ends() {
     let model = apply(model_with_dictionary(), Message::StartSearch);
 

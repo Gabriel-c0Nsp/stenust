@@ -34,7 +34,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     0 => model.flow = AppFlow::AddMenu { selection: 0 },
                     1 => {
                         model.flow = AppFlow::Searching(SearchState::default());
-                        recompute_search(&mut model);
+                        recompute_search(&mut model, true);
                     }
                     2 => model.running_state = RunningState::Done,
                     _ => {}
@@ -62,7 +62,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::StartAddEntry => model.flow = AppFlow::AddMenu { selection: 0 },
         Message::StartSearch => {
             model.flow = AppFlow::Searching(SearchState::default());
-            recompute_search(&mut model);
+            recompute_search(&mut model, true);
         }
         Message::InputSteno(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -82,6 +82,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             }
         }
         Message::EditInput(op) => {
+            let previous_query = match &model.flow {
+                AppFlow::Searching(state) => Some(state.query.value().to_string()),
+                _ => None,
+            };
             match &mut model.flow {
                 AppFlow::AddingEntry(state) => match state.focused {
                     AddField::Steno => state.steno.apply(op),
@@ -91,7 +95,11 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 _ => {}
             }
             recompute_conflicts(&mut model);
-            recompute_search(&mut model);
+            let query_changed = match &model.flow {
+                AppFlow::Searching(state) => previous_query.as_deref() != Some(state.query.value()),
+                _ => true,
+            };
+            recompute_search(&mut model, query_changed);
         }
         Message::ToggleField => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
@@ -157,14 +165,16 @@ fn recompute_conflicts(model: &mut Model) {
     }
 }
 
-fn recompute_search(model: &mut Model) {
+fn recompute_search(model: &mut Model, reset_scroll: bool) {
     let results = match &model.flow {
         AppFlow::Searching(state) => search(&model.dictionary, state.query.value()),
         _ => return,
     };
     if let AppFlow::Searching(state) = &mut model.flow {
         state.results = results;
-        state.scroll = 0;
+        if reset_scroll {
+            state.scroll = 0;
+        }
     }
 }
 
