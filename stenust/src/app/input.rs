@@ -11,6 +11,7 @@ pub fn map_key(model: &Model, key: KeyEvent) -> Option<Message> {
     match model.flow {
         AppFlow::AddMenu { .. } => map_add_menu_key(key),
         AppFlow::AddingEntry(_) => map_add_entry_key(key),
+        AppFlow::Searching(_) => map_search_key(key),
         _ => map_menu_key(key),
     }
 }
@@ -41,6 +42,24 @@ fn map_add_entry_key(key: KeyEvent) -> Option<Message> {
         KeyCode::Esc => Some(Message::Cancel),
         KeyCode::Enter => Some(Message::ConfirmEntry),
         KeyCode::Tab => Some(Message::ToggleField),
+        KeyCode::Backspace => Some(Message::EditInput(EditOp::Backspace)),
+        KeyCode::Delete => Some(Message::EditInput(EditOp::Delete)),
+        KeyCode::Left => Some(Message::EditInput(EditOp::Left)),
+        KeyCode::Right => Some(Message::EditInput(EditOp::Right)),
+        KeyCode::Home => Some(Message::EditInput(EditOp::Home)),
+        KeyCode::End => Some(Message::EditInput(EditOp::End)),
+        KeyCode::Char(c) => Some(Message::EditInput(EditOp::Insert(c))),
+        _ => None,
+    }
+}
+
+fn map_search_key(key: KeyEvent) -> Option<Message> {
+    match key.code {
+        KeyCode::Esc => Some(Message::Cancel),
+        KeyCode::Up => Some(Message::ScrollUp),
+        KeyCode::Down => Some(Message::ScrollDown),
+        KeyCode::PageUp => Some(Message::ScrollPageUp),
+        KeyCode::PageDown => Some(Message::ScrollPageDown),
         KeyCode::Backspace => Some(Message::EditInput(EditOp::Backspace)),
         KeyCode::Delete => Some(Message::EditInput(EditOp::Delete)),
         KeyCode::Left => Some(Message::EditInput(EditOp::Left)),

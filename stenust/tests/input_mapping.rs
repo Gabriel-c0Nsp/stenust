@@ -120,3 +120,82 @@ fn add_entry_maps_editing_keys() {
     );
     assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
 }
+
+fn searching_model() -> Model {
+    Model {
+        flow: AppFlow::Searching(stenust::app::model::SearchState::default()),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn esc_leaves_search_instead_of_quitting() {
+    let model = searching_model();
+
+    assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
+}
+
+#[test]
+fn letters_are_typed_into_the_search_field_including_q() {
+    let model = searching_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('q'))),
+        Some(Message::EditInput(EditOp::Insert('q')))
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('a'))),
+        Some(Message::EditInput(EditOp::Insert('a')))
+    );
+}
+
+#[test]
+fn vertical_arrows_scroll_and_horizontal_arrows_move_the_cursor() {
+    let model = searching_model();
+
+    assert_eq!(map_key(&model, key(KeyCode::Up)), Some(Message::ScrollUp));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Down)),
+        Some(Message::ScrollDown)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Left)),
+        Some(Message::EditInput(EditOp::Left))
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Right)),
+        Some(Message::EditInput(EditOp::Right))
+    );
+}
+
+#[test]
+fn page_keys_scroll_by_a_page() {
+    let model = searching_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::PageUp)),
+        Some(Message::ScrollPageUp)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::PageDown)),
+        Some(Message::ScrollPageDown)
+    );
+}
+
+#[test]
+fn search_editing_keys_are_forwarded_to_the_text_input() {
+    let model = searching_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Backspace)),
+        Some(Message::EditInput(EditOp::Backspace))
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Home)),
+        Some(Message::EditInput(EditOp::Home))
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::End)),
+        Some(Message::EditInput(EditOp::End))
+    );
+}
