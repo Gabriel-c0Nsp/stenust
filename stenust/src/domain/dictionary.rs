@@ -1,4 +1,4 @@
-use crate::domain::entry::Entry;
+use crate::domain::entry::{Entry, quote};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use std::io::Write;
@@ -133,8 +133,4 @@ impl Dictionary {
         file.persist(path).map_err(|error| error.error)?;
         Ok(())
     }
-}
-
-fn quote(value: &str) -> String {
-    serde_json::Value::String(value.to_string()).to_string()
 }

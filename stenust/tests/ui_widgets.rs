@@ -495,3 +495,95 @@ fn footer_skips_the_hyperlink_when_the_credits_do_not_fit() {
         "a truncated credits line must not emit a half-written hyperlink: {dump:?}"
     );
 }
+
+fn render_result_list(
+    dictionary: &Dictionary,
+    results: &[usize],
+    scroll: usize,
+    width: u16,
+    height: u16,
+) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            f.render_widget(
+                stenust::ui::widgets::result_list::ResultList::new(
+                    dictionary, results, scroll, &theme,
+                ),
+                f.area(),
+            );
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn result_list_renders_entries_in_json_style_without_a_trailing_comma() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+
+    let rows = render_result_list(&dictionary, &[0, 1], 0, 40, 2);
+
+    assert!(rows[0].contains(r#""KAT": "gato""#), "rows = {rows:?}");
+    assert!(rows[0].ends_with(r#""gato""#), "rows = {rows:?}");
+    assert!(rows[1].contains(r#""KATS": "gatos""#), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_numbers_rows_from_the_second_file_line() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+
+    let rows = render_result_list(&dictionary, &[0, 1], 0, 40, 2);
+
+    assert!(rows[0].trim_start().starts_with("2 "), "rows = {rows:?}");
+    assert!(rows[1].trim_start().starts_with("3 "), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_skips_the_scrolled_rows() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
+
+    let rows = render_result_list(&dictionary, &[0, 1], 1, 40, 2);
+
+    assert!(rows[0].contains(r#""KATS""#), "rows = {rows:?}");
+    assert!(rows[1].is_empty(), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_renders_only_the_filtered_indices() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos"), ("KAU", "cao")]);
+
+    let rows = render_result_list(&dictionary, &[2], 0, 40, 2);
+
+    assert!(rows[0].contains(r#""KAU": "cao""#), "rows = {rows:?}");
+    assert!(rows[0].trim_start().starts_with("4 "), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_escapes_quotes_inside_the_value() {
+    let dictionary = Dictionary::from_pairs([("KWOT", "\"cita\"")]);
+
+    let rows = render_result_list(&dictionary, &[0], 0, 40, 1);
+
+    assert!(rows[0].contains(r#""\"cita\"""#), "rows = {rows:?}");
+}
+
+#[test]
+fn result_list_reports_an_empty_result_set() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato")]);
+
+    let rows = render_result_list(&dictionary, &[], 0, 40, 1);
+
+    assert_eq!(rows[0], "nenhum resultado");
+}
