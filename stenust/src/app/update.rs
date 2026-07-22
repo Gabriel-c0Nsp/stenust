@@ -211,7 +211,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                             model
                                 .pending
                                 .push(Entry::new(steno.clone(), translation.clone()));
-                            model.flow = if category == Some(WordCategory::Verb) {
+                            let is_verb = category == Some(WordCategory::Verb);
+                            model.flow = if is_verb {
                                 AppFlow::ReviewingBatch {
                                     selection: 0,
                                     category,
@@ -223,6 +224,9 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                                     category,
                                 ))
                             };
+                            if !is_verb {
+                                recompute_conflicts(&mut model);
+                            }
                         }
                     }
                 }

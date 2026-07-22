@@ -863,3 +863,27 @@ fn cancelling_the_plural_step_discards_the_whole_batch() {
     assert!(model.pending.is_empty());
     assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }
+
+#[test]
+fn confirming_a_noun_detects_conflicts_in_the_suggested_plural_on_arrival() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KATS", "gatas");
+
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let model = apply(start, Message::ConfirmEntry);
+
+    assert!(
+        !model.conflicts.is_empty(),
+        "the suggested plural KATS/gatos must show a conflict warning on arrival, before the user touches a key"
+    );
+}
