@@ -81,10 +81,16 @@ Primeira que casar vence:
 | `-ao` (outras) | `-oes`, `-aos`, `-aes` | ambiguo, tres candidatas, mais comum primeiro |
 | `-m` | `-ns` | homem -> homens |
 | `-al` `-el` `-ol` `-ul` | `-ais` `-eis` `-ois` `-uis` | acento entra em `el` e `ol` |
-| `-r` `-z` `-n` | `+es` | mar -> mares, luz -> luzes |
+| `-r` `-z` | `+es` | mar -> mares, luz -> luzes |
 | `-s` | a propria palavra, e `+es` | duas candidatas, cobre a tonica sem detecta-la |
 | `-x` | invariavel | torax |
 | vogal | `+s` | hora -> horas |
+
+`-n` fica de fora da tabela de proposito: no portugues moderno, palavras terminadas
+em `-n` vao para `-ns`, nao `-es` (`hifen`->`hifens`, `polen`->`polens`), e o que o
+`+s` do caso padrao ja produz. Uma regra dedicada so pioraria a saida. O acento
+grafico ainda cai na forma real do plural, mas detectar isso exige saber a silaba
+tonica, o que este desenho deliberadamente nao tenta fazer.
 
 O `-ao` e ambiguo de verdade e a escolha e lexical, nao derivavel: `visao`->`visoes`,
 `mao`->`maos`, `pao`->`paes`. O dicionario de referencia contem `cidadao`, cujo
