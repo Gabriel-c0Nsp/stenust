@@ -256,10 +256,33 @@ sem estado novo. `+` e `-` movem a selecao dentro da coluna focada.
 `-R/EUR` enquanto as sugestoes sao `-R/AR`, `-R/ER` e `-R/*EUR`. A sugestao
 preenche o campo, mas o usuario digita por cima livremente.
 
-**Teclas da esteira.** `Ctrl+Right` avanca e `Ctrl+Left` volta. Os prototipos
-mostram setas nuas, mas a mesma tela tem campos de texto onde as setas movem o
-cursor; o `Ctrl` desfaz a colisao e mantem o comportamento das setas igual ao do
-`add_entry` e da busca.
+**Teclas da esteira.** Sao tres acoes, nao duas. Aceitar e pular movem o cursor da
+esteira do mesmo jeito, mas diferem no que fazem com o lote:
+
+```
+Enter        aceita o par que esta nos campos, empilha no lote e avanca
+Ctrl+Right   pula: avanca sem empilhar nada
+Ctrl+Left    volta ao passo anterior
+Esc          aborta a esteira inteira
++ / -        movem a selecao dentro da coluna focada
+?            ajuda
+```
+
+Pular existe porque o usuario nao vai querer cadastrar toda flexao sugerida, e e o
+que a RF-01.8 pede: "pular etapas de flexao individualmente por meio de botao ou
+atalho de teclado dedicado".
+
+`Message::AdvanceFlexao` e `Message::SkipFlexao` ja existem como mensagens
+separadas e nunca consumidas. Elas sao exatamente essa distincao; nao colapsar as
+duas numa so.
+
+Os prototipos mapeiam pular e voltar em setas nuas, mas a mesma tela tem campos de
+texto onde as setas movem o cursor. O `Ctrl` desfaz a colisao e mantem o
+comportamento das setas igual ao do `add_entry` e da busca. O rodape do prototipo
+mostra `Abortar: <Esc> | Pular: <Right> | Voltar: <Left> | Sugestoes: "+" (up) "-"
+(down) | Ajuda: "?"`; a aceitacao por `Enter` nao aparece la porque e implicita.
+
+`?` para ajuda ainda nao tem desenho. Fica para a fatia que construir a esteira.
 
 ## 8. Estrategia de testes (TDD)
 
