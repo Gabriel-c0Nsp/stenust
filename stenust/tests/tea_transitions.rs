@@ -915,18 +915,25 @@ fn voltar_a_editar_rebuilds_candidates_from_the_base_word_not_the_plural() {
     };
     let model = apply(start, Message::ConfirmEntry);
     let model = apply(model, Message::AdvanceFlexao);
+    assert_eq!(
+        model.pending.len(),
+        2,
+        "setup: both base and plural are staged before Voltar a Editar"
+    );
 
     let model = apply(model, Message::MenuDown);
     let model = apply(model, Message::MenuActivate);
 
     let state = plural_state(&model);
-    assert!(
-        state.word_candidates.contains(&"gatos".to_string()),
-        "candidates must be derived from the base word gato, so its plural gatos must appear"
+    assert_eq!(
+        state.steno_candidates,
+        vec!["KATS"],
+        "rebuilding from base steno KAT produces [KATS]; rebuilding from the popped plural KATS would wrongly produce [KATSZ]"
     );
-    assert!(
-        !state.word_candidates.contains(&"gatoss".to_string()),
-        "pluralizing the already-plural gatos would wrongly produce gatoss; that must not happen"
+    assert_eq!(
+        state.word_candidates,
+        vec!["gatos"],
+        "rebuilding from base word gato produces [gatos]"
     );
 }
 
