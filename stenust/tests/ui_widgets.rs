@@ -845,7 +845,7 @@ fn review_screen_header_abbreviates_the_home_directory_to_tilde() {
 fn render_suggestion_column(
     header: &str,
     candidates: &[String],
-    selected: usize,
+    selected: Option<usize>,
     focused: bool,
     width: u16,
     height: u16,
@@ -880,7 +880,7 @@ fn render_suggestion_column(
 fn a_focused_column_marks_the_selected_candidate() {
     let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
 
-    let rows = render_suggestion_column("[2]", &candidates, 1, true, 30, 5);
+    let rows = render_suggestion_column("[2]", &candidates, Some(1), true, 30, 5);
 
     assert!(rows[0].contains("[2]"), "rows = {rows:?}");
     let marked: Vec<&String> = rows
@@ -895,7 +895,7 @@ fn a_focused_column_marks_the_selected_candidate() {
 fn an_unfocused_column_marks_nothing() {
     let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
 
-    let rows = render_suggestion_column("[2]", &candidates, 1, false, 30, 5);
+    let rows = render_suggestion_column("[2]", &candidates, Some(1), false, 30, 5);
 
     assert!(
         rows.iter().all(|row| !row.trim_start().starts_with('>')),
@@ -921,7 +921,7 @@ fn the_focused_header_is_styled_differently_from_the_unfocused_one() {
                     stenust::ui::widgets::suggestion_column::SuggestionColumn::new(
                         "[1]",
                         &candidates,
-                        0,
+                        Some(0),
                         focused,
                         &theme,
                     ),
@@ -938,7 +938,7 @@ fn the_focused_header_is_styled_differently_from_the_unfocused_one() {
 
 #[test]
 fn an_empty_column_renders_only_its_header() {
-    let rows = render_suggestion_column("[1]", &[], 0, true, 30, 5);
+    let rows = render_suggestion_column("[1]", &[], None, true, 30, 5);
 
     assert!(rows[0].contains("[1]"), "rows = {rows:?}");
 }
@@ -1021,4 +1021,52 @@ fn plural_screen_does_not_promise_a_help_key() {
         !screen.contains("Ajuda"),
         "help has no design yet, so the hint must not advertise it: {screen:?}"
     );
+}
+
+#[test]
+fn plural_screen_hint_fits_80_columns_and_mentions_the_accept_key() {
+    let rows = plural_screen_rows(&plural_model(), 80, 24);
+    let hint_row = &rows[23];
+
+    assert_eq!(
+        hint_row,
+        "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestoes: Ctrl+↑/↓ Abortar: <Esc>",
+        "hint must render intact at 80 columns, not truncated: rows = {rows:?}"
+    );
+}
+
+#[test]
+fn plural_screen_shows_no_marker_when_the_field_matches_no_candidate() {
+    let mut model = plural_model();
+    if let AppFlow::SuggestingPlural(state) = &mut model.flow {
+        state.steno_candidates = vec!["KATS".to_string(), "KATSZ".to_string()];
+        state.steno = AppTextInput::new("KATSX");
+        state.focused = AddField::Steno;
+    }
+
+    let rows = plural_screen_rows(&model, 80, 24);
+
+    assert!(
+        rows.iter().all(|row| !row.trim_start().starts_with('>')),
+        "field text matches none of the candidates, so no row should show a cursor: rows = {rows:?}"
+    );
+}
+
+#[test]
+fn plural_screen_shows_one_marker_when_the_field_matches_a_candidate() {
+    let mut model = plural_model();
+    if let AppFlow::SuggestingPlural(state) = &mut model.flow {
+        state.word_candidates = vec!["gatos".to_string(), "gatas".to_string()];
+        state.translation = AppTextInput::new("gatas");
+        state.focused = AddField::Translation;
+    }
+
+    let rows = plural_screen_rows(&model, 80, 24);
+
+    let marked: Vec<&String> = rows
+        .iter()
+        .filter(|row| row.trim_start().starts_with('>'))
+        .collect();
+    assert_eq!(marked.len(), 1, "rows = {rows:?}");
+    assert!(marked[0].contains("gatas"), "rows = {rows:?}");
 }

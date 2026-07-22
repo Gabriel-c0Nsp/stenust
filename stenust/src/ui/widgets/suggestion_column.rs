@@ -8,7 +8,7 @@ use crate::ui::theme::Theme;
 pub struct SuggestionColumn<'a> {
     header: &'a str,
     candidates: &'a [String],
-    selected: usize,
+    selected: Option<usize>,
     focused: bool,
     theme: &'a Theme,
 }
@@ -17,7 +17,7 @@ impl<'a> SuggestionColumn<'a> {
     pub fn new(
         header: &'a str,
         candidates: &'a [String],
-        selected: usize,
+        selected: Option<usize>,
         focused: bool,
         theme: &'a Theme,
     ) -> Self {
@@ -42,7 +42,7 @@ impl Widget for SuggestionColumn<'_> {
         let mut lines = vec![Line::styled(self.header, header_style), Line::raw("")];
 
         for (index, candidate) in self.candidates.iter().enumerate() {
-            let active = self.focused && index == self.selected;
+            let active = self.focused && self.selected == Some(index);
             let prefix = if active { "> " } else { "  " };
             let style = if active {
                 self.theme.selected
@@ -51,7 +51,7 @@ impl Widget for SuggestionColumn<'_> {
             };
             lines.push(Line::from(vec![
                 Span::styled(prefix, header_style),
-                Span::styled(candidate.clone(), style),
+                Span::styled(candidate.as_str(), style),
             ]));
         }
 

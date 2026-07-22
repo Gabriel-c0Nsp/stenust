@@ -11,7 +11,7 @@ use crate::ui::widgets::title_banner::TitleBanner;
 
 const LABEL: &str = "Sugestoes (pluralizacao):";
 const HINT: &str =
-    "Abortar: <Esc>   Pular: <Ctrl+Right>   Voltar: <Ctrl+Left>   Sugestoes: <Ctrl+Up/Down>";
+    "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestoes: Ctrl+↑/↓ Abortar: <Esc>";
 
 pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     let state = match &model.flow {
@@ -52,11 +52,20 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
             .areas(columns_area);
 
+    let steno_selected = state
+        .steno_candidates
+        .iter()
+        .position(|c| c == state.steno.value());
+    let word_selected = state
+        .word_candidates
+        .iter()
+        .position(|c| c == state.translation.value());
+
     frame.render_widget(
         SuggestionColumn::new(
             "[1]",
             &state.steno_candidates,
-            state.steno_index,
+            steno_selected,
             state.focused == AddField::Steno,
             theme,
         ),
@@ -66,7 +75,7 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         SuggestionColumn::new(
             "[2]",
             &state.word_candidates,
-            state.word_index,
+            word_selected,
             state.focused == AddField::Translation,
             theme,
         ),
