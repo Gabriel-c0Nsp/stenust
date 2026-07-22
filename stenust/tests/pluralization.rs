@@ -60,9 +60,23 @@ fn pluralizes_m_endings_with_ns() {
 }
 
 #[test]
-fn pluralizes_r_z_and_n_endings_with_es() {
+fn pluralizes_r_and_z_endings_with_es() {
     assert_eq!(pluralize_word("mar"), vec!["mares"]);
     assert_eq!(pluralize_word("luz"), vec!["luzes"]);
+}
+
+#[test]
+fn n_endings_fall_through_to_the_default_s_branch() {
+    assert_eq!(
+        pluralize_word("hifen"),
+        vec!["hifens"],
+        "-n deliberately has no dedicated rule and falls through to the default +s branch, not +es"
+    );
+    assert_eq!(
+        pluralize_word("polen"),
+        vec!["polens"],
+        "-n deliberately has no dedicated rule and falls through to the default +s branch, not +es"
+    );
 }
 
 #[test]

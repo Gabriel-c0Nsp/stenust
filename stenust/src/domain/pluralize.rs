@@ -32,7 +32,7 @@ pub fn pluralize_word(word: &str) -> Vec<String> {
     if lower.ends_with('m') {
         return vec![format!("{}ns", strip(word, 1))];
     }
-    if lower.ends_with('r') || lower.ends_with('z') || lower.ends_with('n') {
+    if lower.ends_with('r') || lower.ends_with('z') {
         return vec![format!("{word}es")];
     }
     if lower.ends_with('s') {
