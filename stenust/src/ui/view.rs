@@ -11,6 +11,7 @@ pub fn view(model: &Model, frame: &mut Frame) {
         AppFlow::Browsing => main_menu::render(model, &theme, frame),
         AppFlow::AddMenu { .. } => add_menu::render(model, &theme, frame),
         AppFlow::AddingEntry(_) => add_entry::render(model, &theme, frame),
+        AppFlow::ReviewingBatch { .. } => placeholder(frame),
         AppFlow::Searching(_) => search::render(model, &theme, frame),
         AppFlow::ResolvingConflict => placeholder(frame),
     }

@@ -3,7 +3,7 @@ use crate::app::message::Message;
 use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState, SearchState};
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::detect_conflict;
-use crate::domain::entry::WordCategory;
+use crate::domain::entry::{Entry, WordCategory};
 use crate::domain::search::search;
 
 pub const MENU_LEN: usize = 3;
@@ -11,7 +11,7 @@ pub const ADD_MENU_LEN: usize = 4;
 pub const PAGE_STEP: usize = 10;
 
 pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
-    let mut effect = None;
+    let effect = None;
     match message {
         Message::Quit => model.running_state = RunningState::Done,
         Message::MenuUp => {
@@ -115,24 +115,27 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             }
         }
         Message::ConfirmEntry => {
-            let pair = if let AppFlow::AddingEntry(ref state) = model.flow {
+            let staged = if let AppFlow::AddingEntry(ref state) = model.flow {
                 Some((
                     state.steno.value().to_string(),
                     state.translation.value().to_string(),
+                    state.category.clone(),
                 ))
             } else {
                 None
             };
-            if let Some((steno, translation)) = pair {
+            if let Some((steno, translation, category)) = staged {
                 let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
                 if !incomplete {
                     match detect_conflict(&model.dictionary, &steno, &translation) {
                         Some(conflict) => model.conflicts = vec![conflict],
                         None => {
                             model.conflicts.clear();
-                            model.dictionary.insert(steno, translation);
-                            model.flow = AppFlow::AddMenu { selection: 0 };
-                            effect = Some(Effect::SaveDictionary);
+                            model.pending.push(Entry::new(steno, translation));
+                            model.flow = AppFlow::ReviewingBatch {
+                                selection: 0,
+                                category,
+                            };
                         }
                     }
                 }
