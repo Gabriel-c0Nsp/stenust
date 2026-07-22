@@ -55,3 +55,65 @@ fn scans_a_batch_of_flexao_candidates_for_conflicts() {
     let conflicting_stenos: Vec<&str> = conflicts.iter().map(|c| c.steno.as_str()).collect();
     assert_eq!(conflicting_stenos, vec!["KAT", "S"]);
 }
+
+#[test]
+fn detect_conflict_in_finds_a_clash_with_the_dictionary() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KAT", "gato");
+
+    let conflict = stenust::domain::conflict::detect_conflict_in(&dictionary, &[], "KAT", "gata")
+        .expect("expected a conflict against the dictionary");
+
+    assert_eq!(conflict.existing_translation, "gato");
+    assert_eq!(conflict.new_translation, "gata");
+}
+
+#[test]
+fn detect_conflict_in_finds_a_clash_with_the_pending_batch() {
+    let dictionary = Dictionary::default();
+    let pending = vec![stenust::domain::entry::Entry::new("KAT", "gato")];
+
+    let conflict =
+        stenust::domain::conflict::detect_conflict_in(&dictionary, &pending, "KAT", "gata")
+            .expect("a staged entry the dictionary has not seen must still conflict");
+
+    assert_eq!(conflict.existing_translation, "gato");
+}
+
+#[test]
+fn a_conflict_inside_the_batch_has_no_file_line() {
+    let dictionary = Dictionary::default();
+    let pending = vec![stenust::domain::entry::Entry::new("KAT", "gato")];
+
+    let conflict =
+        stenust::domain::conflict::detect_conflict_in(&dictionary, &pending, "KAT", "gata")
+            .expect("expected a conflict");
+
+    assert_eq!(
+        conflict.line, 0,
+        "a staged entry is not in the file yet, so it has no line"
+    );
+}
+
+#[test]
+fn detect_conflict_in_is_quiet_when_nothing_clashes() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KAT", "gato");
+    let pending = vec![stenust::domain::entry::Entry::new("KATS", "gatos")];
+
+    assert_eq!(
+        stenust::domain::conflict::detect_conflict_in(&dictionary, &pending, "KAU", "cao"),
+        None
+    );
+}
+
+#[test]
+fn an_identical_staged_entry_is_not_a_conflict() {
+    let dictionary = Dictionary::default();
+    let pending = vec![stenust::domain::entry::Entry::new("KAT", "gato")];
+
+    assert_eq!(
+        stenust::domain::conflict::detect_conflict_in(&dictionary, &pending, "KAT", "gato"),
+        None
+    );
+}

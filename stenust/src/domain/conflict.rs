@@ -31,3 +31,23 @@ pub fn detect_conflicts(dictionary: &Dictionary, candidates: &[Entry]) -> Vec<Co
         .filter_map(|entry| detect_conflict(dictionary, &entry.steno, &entry.translation))
         .collect()
 }
+
+pub fn detect_conflict_in(
+    dictionary: &Dictionary,
+    pending: &[Entry],
+    steno: &str,
+    translation: &str,
+) -> Option<Conflict> {
+    if let Some(conflict) = detect_conflict(dictionary, steno, translation) {
+        return Some(conflict);
+    }
+    pending
+        .iter()
+        .find(|entry| entry.steno == steno && entry.translation != translation)
+        .map(|entry| Conflict {
+            steno: steno.to_string(),
+            existing_translation: entry.translation.clone(),
+            new_translation: translation.to_string(),
+            line: 0,
+        })
+}
