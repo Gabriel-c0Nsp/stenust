@@ -865,6 +865,93 @@ fn cancelling_the_plural_step_discards_the_whole_batch() {
 }
 
 #[test]
+fn voltar_a_editar_from_a_two_entry_batch_reopens_the_plural_step() {
+    let model = apply(noun_at_plural_step(), Message::AdvanceFlexao);
+    assert_eq!(
+        model.pending.len(),
+        2,
+        "setup expects both the base and the plural to be staged"
+    );
+
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuActivate);
+
+    let state = plural_state(&model);
+    assert_eq!(
+        state.steno.value(),
+        "KATS",
+        "the reopened step must carry the plural's steno, not reset to the first suggestion"
+    );
+    assert_eq!(
+        state.translation.value(),
+        "gatos",
+        "the reopened step must carry the plural's translation, not reset to the first suggestion"
+    );
+    assert!(
+        !state.steno_candidates.is_empty(),
+        "the reopened step must rebuild its steno candidates"
+    );
+    assert!(
+        !state.word_candidates.is_empty(),
+        "the reopened step must rebuild its word candidates"
+    );
+    assert_eq!(
+        model.pending,
+        vec![stenust::domain::entry::Entry::new("KAT", "gato")],
+        "only the base entry stays staged once the plural step reopens"
+    );
+}
+
+#[test]
+fn voltar_a_editar_rebuilds_candidates_from_the_base_word_not_the_plural() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::AdvanceFlexao);
+
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuActivate);
+
+    let state = plural_state(&model);
+    assert!(
+        state.word_candidates.contains(&"gatos".to_string()),
+        "candidates must be derived from the base word gato, so its plural gatos must appear"
+    );
+    assert!(
+        !state.word_candidates.contains(&"gatoss".to_string()),
+        "pluralizing the already-plural gatos would wrongly produce gatoss; that must not happen"
+    );
+}
+
+#[test]
+fn voltar_a_editar_with_only_the_base_staged_still_reopens_the_editor() {
+    let model = reviewing_model();
+
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuActivate);
+
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
+            assert_eq!(state.category, Some(WordCategory::Verb));
+        }
+        other => panic!("single-entry batches must keep reopening AddingEntry, got {other:?}"),
+    }
+    assert!(
+        model.pending.is_empty(),
+        "the only staged entry leaves the batch when its step reopens"
+    );
+}
+
+#[test]
 fn confirming_a_noun_detects_conflicts_in_the_suggested_plural_on_arrival() {
     let mut dictionary = Dictionary::default();
     dictionary.insert("KATS", "gatas");

@@ -270,15 +270,29 @@ fn activate_review(
         }
         1 => {
             let staged = model.pending.pop();
-            let mut state = AddEntryState {
-                category,
-                ..Default::default()
+            model.flow = match staged {
+                None => AppFlow::AddingEntry(AddEntryState {
+                    category,
+                    ..Default::default()
+                }),
+                Some(entry) => {
+                    if model.pending.is_empty() {
+                        AppFlow::AddingEntry(AddEntryState {
+                            steno: TextInput::new(entry.steno),
+                            translation: TextInput::new(entry.translation),
+                            category,
+                            ..Default::default()
+                        })
+                    } else {
+                        let base = model.pending[0].clone();
+                        let mut state = plural_state(&base.steno, &base.translation, category);
+                        state.steno = TextInput::new(entry.steno);
+                        state.translation = TextInput::new(entry.translation);
+                        AppFlow::SuggestingPlural(state)
+                    }
+                }
             };
-            if let Some(entry) = staged {
-                state.steno = TextInput::new(entry.steno);
-                state.translation = TextInput::new(entry.translation);
-            }
-            model.flow = AppFlow::AddingEntry(state);
+            recompute_conflicts(model);
             None
         }
         2 => {
