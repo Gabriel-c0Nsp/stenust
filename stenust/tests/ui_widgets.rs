@@ -843,7 +843,6 @@ fn review_screen_header_abbreviates_the_home_directory_to_tilde() {
 }
 
 fn render_suggestion_column(
-    header: &str,
     candidates: &[String],
     selected: Option<usize>,
     focused: bool,
@@ -857,7 +856,7 @@ fn render_suggestion_column(
         .draw(|f| {
             f.render_widget(
                 stenust::ui::widgets::suggestion_column::SuggestionColumn::new(
-                    header, candidates, selected, focused, &theme,
+                    candidates, selected, focused, &theme,
                 ),
                 f.area(),
             );
@@ -880,9 +879,8 @@ fn render_suggestion_column(
 fn a_focused_column_marks_the_selected_candidate() {
     let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
 
-    let rows = render_suggestion_column("[2]", &candidates, Some(1), true, 30, 5);
+    let rows = render_suggestion_column(&candidates, Some(1), true, 30, 5);
 
-    assert!(rows[0].contains("[2]"), "rows = {rows:?}");
     let marked: Vec<&String> = rows
         .iter()
         .filter(|row| row.trim_start().starts_with('>'))
@@ -895,7 +893,7 @@ fn a_focused_column_marks_the_selected_candidate() {
 fn an_unfocused_column_marks_nothing() {
     let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
 
-    let rows = render_suggestion_column("[2]", &candidates, Some(1), false, 30, 5);
+    let rows = render_suggestion_column(&candidates, Some(1), false, 30, 5);
 
     assert!(
         rows.iter().all(|row| !row.trim_start().starts_with('>')),
@@ -908,39 +906,13 @@ fn an_unfocused_column_marks_nothing() {
 }
 
 #[test]
-fn the_focused_header_is_styled_differently_from_the_unfocused_one() {
-    let theme = Theme::default();
-    let candidates = vec!["gatos".to_string()];
-    let mut colours = Vec::new();
-    for focused in [true, false] {
-        let backend = TestBackend::new(30, 5);
-        let mut terminal = Terminal::new(backend).unwrap();
-        terminal
-            .draw(|f| {
-                f.render_widget(
-                    stenust::ui::widgets::suggestion_column::SuggestionColumn::new(
-                        "[1]",
-                        &candidates,
-                        Some(0),
-                        focused,
-                        &theme,
-                    ),
-                    f.area(),
-                );
-            })
-            .unwrap();
-        let buf = terminal.backend().buffer();
-        colours.push(buf.cell((0, 0)).unwrap().fg);
-    }
+fn an_empty_column_renders_nothing() {
+    let rows = render_suggestion_column(&[], None, true, 30, 5);
 
-    assert_ne!(colours[0], colours[1]);
-}
-
-#[test]
-fn an_empty_column_renders_only_its_header() {
-    let rows = render_suggestion_column("[1]", &[], None, true, 30, 5);
-
-    assert!(rows[0].contains("[1]"), "rows = {rows:?}");
+    assert!(
+        rows.iter().all(|row| row.is_empty()),
+        "with no header left to draw, a column with no candidates has nothing to render: rows = {rows:?}"
+    );
 }
 
 fn plural_screen_rows(model: &Model, width: u16, height: u16) -> Vec<String> {
@@ -983,8 +955,6 @@ fn plural_model() -> Model {
 fn plural_screen_shows_both_columns_and_both_fields() {
     let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
 
-    assert!(screen.contains("[1]"), "screen = {screen:?}");
-    assert!(screen.contains("[2]"), "screen = {screen:?}");
     assert!(screen.contains("KATS"), "screen = {screen:?}");
     assert!(screen.contains("gatos"), "screen = {screen:?}");
     assert!(screen.contains("esteno"), "screen = {screen:?}");

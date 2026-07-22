@@ -63,7 +63,6 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
 
     frame.render_widget(
         SuggestionColumn::new(
-            "[1]",
             &state.steno_candidates,
             steno_selected,
             state.focused == AddField::Steno,
@@ -73,7 +72,6 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     );
     frame.render_widget(
         SuggestionColumn::new(
-            "[2]",
             &state.word_candidates,
             word_selected,
             state.focused == AddField::Translation,

@@ -6,7 +6,6 @@ use ratatui::widgets::{Paragraph, Widget};
 use crate::ui::theme::Theme;
 
 pub struct SuggestionColumn<'a> {
-    header: &'a str,
     candidates: &'a [String],
     selected: Option<usize>,
     focused: bool,
@@ -15,14 +14,12 @@ pub struct SuggestionColumn<'a> {
 
 impl<'a> SuggestionColumn<'a> {
     pub fn new(
-        header: &'a str,
         candidates: &'a [String],
         selected: Option<usize>,
         focused: bool,
         theme: &'a Theme,
     ) -> Self {
         Self {
-            header,
             candidates,
             selected,
             focused,
@@ -33,13 +30,13 @@ impl<'a> SuggestionColumn<'a> {
 
 impl Widget for SuggestionColumn<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let header_style = if self.focused {
+        let marker_style = if self.focused {
             self.theme.selected
         } else {
             self.theme.normal
         };
 
-        let mut lines = vec![Line::styled(self.header, header_style), Line::raw("")];
+        let mut lines = Vec::with_capacity(self.candidates.len());
 
         for (index, candidate) in self.candidates.iter().enumerate() {
             let active = self.focused && self.selected == Some(index);
@@ -50,7 +47,7 @@ impl Widget for SuggestionColumn<'_> {
                 self.theme.description
             };
             lines.push(Line::from(vec![
-                Span::styled(prefix, header_style),
+                Span::styled(prefix, marker_style),
                 Span::styled(candidate.as_str(), style),
             ]));
         }
