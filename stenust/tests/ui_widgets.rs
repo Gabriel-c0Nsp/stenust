@@ -841,3 +841,104 @@ fn review_screen_header_abbreviates_the_home_directory_to_tilde() {
         "expanded home prefix leaked into the header: screen = {screen:?}"
     );
 }
+
+fn render_suggestion_column(
+    header: &str,
+    candidates: &[String],
+    selected: usize,
+    focused: bool,
+    width: u16,
+    height: u16,
+) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            f.render_widget(
+                stenust::ui::widgets::suggestion_column::SuggestionColumn::new(
+                    header, candidates, selected, focused, &theme,
+                ),
+                f.area(),
+            );
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn a_focused_column_marks_the_selected_candidate() {
+    let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
+
+    let rows = render_suggestion_column("[2]", &candidates, 1, true, 30, 5);
+
+    assert!(rows[0].contains("[2]"), "rows = {rows:?}");
+    let marked: Vec<&String> = rows
+        .iter()
+        .filter(|row| row.trim_start().starts_with('>'))
+        .collect();
+    assert_eq!(marked.len(), 1, "rows = {rows:?}");
+    assert!(marked[0].contains("cidadãos"), "rows = {rows:?}");
+}
+
+#[test]
+fn an_unfocused_column_marks_nothing() {
+    let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
+
+    let rows = render_suggestion_column("[2]", &candidates, 1, false, 30, 5);
+
+    assert!(
+        rows.iter().all(|row| !row.trim_start().starts_with('>')),
+        "an unfocused column must not show a cursor: {rows:?}"
+    );
+    assert!(
+        rows.iter().any(|row| row.contains("cidadãos")),
+        "it still lists its candidates: {rows:?}"
+    );
+}
+
+#[test]
+fn the_focused_header_is_styled_differently_from_the_unfocused_one() {
+    let theme = Theme::default();
+    let candidates = vec!["gatos".to_string()];
+    let mut colours = Vec::new();
+    for focused in [true, false] {
+        let backend = TestBackend::new(30, 5);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| {
+                f.render_widget(
+                    stenust::ui::widgets::suggestion_column::SuggestionColumn::new(
+                        "[1]",
+                        &candidates,
+                        0,
+                        focused,
+                        &theme,
+                    ),
+                    f.area(),
+                );
+            })
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        colours.push(buf.cell((0, 0)).unwrap().fg);
+    }
+
+    assert_ne!(colours[0], colours[1]);
+}
+
+#[test]
+fn an_empty_column_renders_only_its_header() {
+    let rows = render_suggestion_column("[1]", &[], 0, true, 30, 5);
+
+    assert!(rows[0].contains("[1]"), "rows = {rows:?}");
+}
