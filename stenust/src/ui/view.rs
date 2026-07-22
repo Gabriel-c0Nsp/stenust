@@ -20,5 +20,5 @@ pub fn view(model: &Model, frame: &mut Frame) {
 
 fn placeholder(frame: &mut Frame) {
     let area = frame.area();
-    frame.render_widget(Paragraph::new("em construcao - <q> para sair"), area);
+    frame.render_widget(Paragraph::new("em construção - <q> para sair"), area);
 }

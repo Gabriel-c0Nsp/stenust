@@ -73,7 +73,7 @@ impl Dictionary {
         for (steno, value) in parsed {
             let translation = value
                 .as_str()
-                .ok_or_else(|| eyre!("a entrada \"{steno}\" nao mapeia para uma string"))?;
+                .ok_or_else(|| eyre!("a entrada \"{steno}\" não mapeia para uma string"))?;
             dictionary.entries.push(Entry::new(steno, translation));
         }
         Ok(dictionary)
@@ -116,7 +116,7 @@ impl Dictionary {
         let path = self
             .path
             .as_ref()
-            .ok_or_else(|| eyre!("dicionario sem caminho definido"))?;
+            .ok_or_else(|| eyre!("dicionário sem caminho definido"))?;
         self.save_to(path)
     }
 

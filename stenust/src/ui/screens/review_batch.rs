@@ -69,7 +69,7 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
 
 pub fn menu_items() -> Vec<MenuItem> {
     vec![
-        MenuItem::new("salvar", Some("grava o lote no dicionario".into())),
+        MenuItem::new("salvar", Some("grava o lote no dicionário".into())),
         MenuItem::new("voltar a editar", None),
         MenuItem::new("cancelar", None),
     ]

@@ -73,7 +73,7 @@ fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     let items = vec![
         MenuItem::new(
             "adicionar",
-            Some("adicione novas palavras ao dicionario".into()),
+            Some("adicione novas palavras ao dicionário".into()),
         ),
         MenuItem::new("buscar", None),
         MenuItem::new("sair", None),
@@ -96,7 +96,7 @@ fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     };
 
     assert!(row(0).starts_with("> adicionar"));
-    assert!(row(0).contains("adicione novas palavras ao dicionario"));
+    assert!(row(0).contains("adicione novas palavras ao dicionário"));
     assert!(row(1).starts_with("  buscar"));
     assert!(!row(1).contains("adicione"));
     assert!(row(2).starts_with("  sair"));
@@ -149,7 +149,7 @@ fn main_menu_screen_shows_title_menu_and_footer() {
     assert!(dump.contains("███████╗"), "missing title art");
     assert!(dump.contains("> adicionar"), "missing selected menu item");
     assert!(
-        dump.contains("adicione novas palavras ao dicionario"),
+        dump.contains("adicione novas palavras ao dicionário"),
         "missing description"
     );
     assert!(dump.contains("Gabriel-c0Nsp"), "missing footer");
@@ -226,7 +226,7 @@ fn add_menu_screen_shows_category_options() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(dump.contains("> verbo"));
-    assert!(dump.contains("adicione incrementalmente flexoes verbais"));
+    assert!(dump.contains("adicione incrementalmente flexões verbais"));
     assert!(dump.contains("substantivo"));
 }
 
@@ -1000,7 +1000,7 @@ fn plural_screen_hint_fits_80_columns_and_mentions_the_accept_key() {
 
     assert_eq!(
         hint_row,
-        "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestoes: Ctrl+↑/↓ Abortar: <Esc>",
+        "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestões: Ctrl+↑/↓ Abortar: <Esc>",
         "hint must render intact at 80 columns, not truncated: rows = {rows:?}"
     );
 }

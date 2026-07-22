@@ -41,7 +41,7 @@ fn main() -> Result<()> {
 
 fn unrecognized_argument_message(arg: &str) -> String {
     format!(
-        "stenust: argumento nao reconhecido: {arg}\n\
+        "stenust: argumento não reconhecido: {arg}\n\
          \n\
          \x20 uso:\n\
          \x20     stenust [caminho/dicionario.json]"
@@ -55,7 +55,7 @@ fn missing_dictionary_message() -> String {
         .to_string();
 
     format!(
-        "stenust: nenhum dicionario definido.\n\
+        "stenust: nenhum dicionário definido.\n\
          \n\
          \x20 informe o caminho como argumento:\n\
          \x20     stenust /caminho/dicionario.json\n\

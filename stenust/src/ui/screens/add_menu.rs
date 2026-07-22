@@ -47,7 +47,7 @@ pub fn menu_items() -> Vec<MenuItem> {
     vec![
         MenuItem::new(
             "verbo",
-            Some("adicione incrementalmente flexoes verbais".into()),
+            Some("adicione incrementalmente flexões verbais".into()),
         ),
         MenuItem::new("substantivo", None),
         MenuItem::new("voltar", None),

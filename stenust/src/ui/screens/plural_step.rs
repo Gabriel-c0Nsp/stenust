@@ -9,9 +9,9 @@ use crate::ui::widgets::suggestion_column::SuggestionColumn;
 use crate::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
 use crate::ui::widgets::title_banner::TitleBanner;
 
-const LABEL: &str = "Sugestoes (pluralizacao):";
+const LABEL: &str = "Sugestões (pluralização):";
 const HINT: &str =
-    "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestoes: Ctrl+↑/↓ Abortar: <Esc>";
+    "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestões: Ctrl+↑/↓ Abortar: <Esc>";
 
 pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     let state = match &model.flow {

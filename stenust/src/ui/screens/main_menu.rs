@@ -42,7 +42,7 @@ pub fn menu_items() -> Vec<MenuItem> {
     vec![
         MenuItem::new(
             "adicionar",
-            Some("adicione novas palavras ao dicionario".into()),
+            Some("adicione novas palavras ao dicionário".into()),
         ),
         MenuItem::new("buscar", None),
         MenuItem::new("sair", None),
