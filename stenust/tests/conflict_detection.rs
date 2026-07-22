@@ -1,4 +1,4 @@
-use stenust::domain::conflict::{detect_conflict, detect_conflicts};
+use stenust::domain::conflict::{detect_conflict, detect_conflict_in, detect_conflicts};
 use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::Entry;
 
@@ -115,5 +115,27 @@ fn an_identical_staged_entry_is_not_a_conflict() {
     assert_eq!(
         stenust::domain::conflict::detect_conflict_in(&dictionary, &pending, "KAT", "gato"),
         None
+    );
+}
+
+#[test]
+fn dictionary_conflict_takes_precedence_over_pending_batch() {
+    let dictionary = Dictionary::from_pairs([("KAT", "gato")]);
+    let dictionary_line = dictionary
+        .line_of("KAT")
+        .expect("KAT should be in dictionary");
+
+    let pending = vec![Entry::new("KAT", "gata")];
+
+    let conflict =
+        detect_conflict_in(&dictionary, &pending, "KAT", "gatinha").expect("expected a conflict");
+
+    assert_eq!(
+        conflict.existing_translation, "gato",
+        "dictionary translation should be reported, not the staged one"
+    );
+    assert_eq!(
+        conflict.line, dictionary_line,
+        "dictionary entry has a real file line, pending entries have line 0"
     );
 }
