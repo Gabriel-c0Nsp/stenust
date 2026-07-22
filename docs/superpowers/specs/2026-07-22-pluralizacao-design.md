@@ -251,7 +251,6 @@ Widget novo, usado duas vezes:
 
 ```rust
 pub struct SuggestionColumn<'a> {
-    header: &'a str,
     candidates: &'a [String],
     selected: Option<usize>,
     focused: bool,
@@ -259,8 +258,17 @@ pub struct SuggestionColumn<'a> {
 }
 ```
 
-Cabecalho (`[1]` ou `[2]`) em `theme.selected` quando focada e `theme.normal`
-quando nao, que e o verde dos prototipos. Cursor so na coluna focada.
+Sem cabecalho. Os prototipos mostravam `[1]`/`[2]` acima de cada coluna, mas o
+rotulo so existia para reservar um atalho de tecla numerica que trocaria o foco
+entre as colunas; esse atalho nunca foi construido e ficou desnecessario, porque
+`Tab` e `Ctrl+Up`/`Ctrl+Down` ja cobrem a navegacao e a linha de hint ja ensina as
+duas. O rotulo foi removido em vez de implementar o atalho.
+
+A indicacao de foco, que o cabecalho carregava alternando entre `theme.selected` e
+`theme.normal`, passa a viver so na borda do campo de texto logo abaixo, via
+`InputVisual::Focused`. Como as colunas ficam sobre seus campos no split 50/50, a
+associacao e espacial. `focused` continua existindo e continua controlando se o
+cursor de selecao aparece, sem mais afetar cabecalho nenhum.
 
 `selected` e `Option` porque o campo de texto e livre: o usuario digita por cima
 da sugestao, e a partir dai o texto nao corresponde a candidata nenhuma. A tela
