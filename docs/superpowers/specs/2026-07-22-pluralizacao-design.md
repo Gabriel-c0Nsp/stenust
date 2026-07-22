@@ -152,9 +152,10 @@ pub struct PluralState {
 `AppFlow` ganha `SuggestingPlural(PluralState)`.
 
 `focused` reusa o `AddField` existente. E o mesmo foco que o `<Tab>` alterna entre
-os dois campos, e e ele que decide qual coluna o `Ctrl+Up`/`Ctrl+Down` move. Nos
-prototipos isso aparece como `[1]` ou `[2]` em verde com o cursor ao lado. Um
-conceito de foco, duas manifestacoes visuais.
+os dois campos, e e ele que decide qual coluna o `Ctrl+Up`/`Ctrl+Down` move. Os
+prototipos mostravam isso como `[1]` ou `[2]` em verde acima da coluna, mas esse
+rotulo foi removido (secao 5): quem indica o foco na tela e a borda do campo de
+texto. Um conceito de foco, uma manifestacao visual.
 
 `category` e carregada pelo mesmo motivo que `ReviewingBatch` a carrega: a
 transicao destroi o `AddEntryState`, e voltar precisa reconstrui-lo fielmente.
