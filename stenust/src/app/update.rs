@@ -8,15 +8,18 @@ use crate::domain::search::search;
 
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
+pub const REVIEW_MENU_LEN: usize = 3;
 pub const PAGE_STEP: usize = 10;
 
 pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
-    let effect = None;
+    let mut effect = None;
     match message {
         Message::Quit => model.running_state = RunningState::Done,
         Message::MenuUp => {
             if let AppFlow::AddMenu { selection } = &mut model.flow {
                 *selection = (*selection + ADD_MENU_LEN - 1) % ADD_MENU_LEN;
+            } else if let AppFlow::ReviewingBatch { selection, .. } = &mut model.flow {
+                *selection = (*selection + REVIEW_MENU_LEN - 1) % REVIEW_MENU_LEN;
             } else if model.flow == AppFlow::Browsing {
                 model.menu_selection = (model.menu_selection + MENU_LEN - 1) % MENU_LEN;
             }
@@ -24,6 +27,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::MenuDown => {
             if let AppFlow::AddMenu { selection } = &mut model.flow {
                 *selection = (*selection + 1) % ADD_MENU_LEN;
+            } else if let AppFlow::ReviewingBatch { selection, .. } = &mut model.flow {
+                *selection = (*selection + 1) % REVIEW_MENU_LEN;
             } else if model.flow == AppFlow::Browsing {
                 model.menu_selection = (model.menu_selection + 1) % MENU_LEN;
             }
@@ -56,6 +61,42 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     2 => model.flow = AppFlow::Browsing,
                     3 => model.running_state = RunningState::Done,
                     _ => {}
+                }
+            } else {
+                let review = match &model.flow {
+                    AppFlow::ReviewingBatch {
+                        selection,
+                        category,
+                    } => Some((*selection, category.clone())),
+                    _ => None,
+                };
+                if let Some((selection, category)) = review {
+                    match selection {
+                        0 => {
+                            for entry in std::mem::take(&mut model.pending) {
+                                model.dictionary.insert(entry.steno, entry.translation);
+                            }
+                            model.flow = AppFlow::AddMenu { selection: 0 };
+                            effect = Some(Effect::SaveDictionary);
+                        }
+                        1 => {
+                            let staged = model.pending.pop();
+                            let mut state = AddEntryState {
+                                category,
+                                ..Default::default()
+                            };
+                            if let Some(entry) = staged {
+                                state.steno = TextInput::new(entry.steno);
+                                state.translation = TextInput::new(entry.translation);
+                            }
+                            model.flow = AppFlow::AddingEntry(state);
+                        }
+                        2 => {
+                            model.pending.clear();
+                            model.flow = AppFlow::AddMenu { selection: 0 };
+                        }
+                        _ => {}
+                    }
                 }
             }
         }
@@ -147,8 +188,13 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::ScrollPageDown => scroll_by(&mut model, PAGE_STEP as isize),
         Message::Cancel => {
             model.conflicts.clear();
+            if matches!(model.flow, AppFlow::ReviewingBatch { .. }) {
+                model.pending.clear();
+            }
             model.flow = match model.flow {
-                AppFlow::AddingEntry(_) => AppFlow::AddMenu { selection: 0 },
+                AppFlow::AddingEntry(_) | AppFlow::ReviewingBatch { .. } => {
+                    AppFlow::AddMenu { selection: 0 }
+                }
                 _ => AppFlow::Browsing,
             };
         }

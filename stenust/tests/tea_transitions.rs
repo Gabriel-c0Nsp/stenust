@@ -1,3 +1,4 @@
+use stenust::app::effect::Effect;
 use stenust::app::message::Message;
 use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
 use stenust::app::text_input::{EditOp, TextInput};
@@ -588,4 +589,100 @@ fn cancel_leaves_search_without_quitting_the_app() {
 
     assert_eq!(model.flow, AppFlow::Browsing);
     assert_eq!(model.running_state, RunningState::Running);
+}
+
+fn reviewing_model() -> Model {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    apply(start, Message::ConfirmEntry)
+}
+
+#[test]
+fn saving_writes_the_whole_batch_and_requests_a_save() {
+    let model = reviewing_model();
+
+    let (model, effect) = update(model, Message::MenuActivate);
+
+    assert_eq!(effect, Some(Effect::SaveDictionary));
+    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+    assert!(model.pending.is_empty(), "the batch is consumed by saving");
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn going_back_to_edit_returns_the_entry_to_the_fields() {
+    let model = reviewing_model();
+    let model = apply(model, Message::MenuDown);
+
+    let (model, effect) = update(model, Message::MenuActivate);
+
+    assert_eq!(effect, None, "going back writes nothing");
+    assert!(
+        model.pending.is_empty(),
+        "the entry leaves the batch so confirming again does not duplicate it"
+    );
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn cancelling_discards_the_batch_without_writing() {
+    let model = reviewing_model();
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
+
+    let (model, effect) = update(model, Message::MenuActivate);
+
+    assert_eq!(effect, None, "cancelling must never request a save");
+    assert!(model.pending.is_empty());
+    assert_eq!(model.dictionary.get("KAT"), None);
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn esc_on_the_review_screen_discards_the_batch() {
+    let model = reviewing_model();
+
+    let (model, effect) = update(model, Message::Cancel);
+
+    assert_eq!(effect, None);
+    assert!(model.pending.is_empty());
+    assert_eq!(model.dictionary.get("KAT"), None);
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn review_menu_navigation_wraps_around() {
+    let model = reviewing_model();
+
+    let model = apply(model, Message::MenuUp);
+    assert_eq!(
+        model.flow,
+        AppFlow::ReviewingBatch {
+            selection: 2,
+            category: Some(WordCategory::Noun),
+        }
+    );
+
+    let model = apply(model, Message::MenuDown);
+    assert_eq!(
+        model.flow,
+        AppFlow::ReviewingBatch {
+            selection: 0,
+            category: Some(WordCategory::Noun),
+        }
+    );
 }
