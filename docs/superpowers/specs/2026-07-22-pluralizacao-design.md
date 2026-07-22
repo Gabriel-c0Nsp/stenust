@@ -253,7 +253,7 @@ Widget novo, usado duas vezes:
 pub struct SuggestionColumn<'a> {
     header: &'a str,
     candidates: &'a [String],
-    selected: usize,
+    selected: Option<usize>,
     focused: bool,
     theme: &'a Theme,
 }
@@ -261,6 +261,13 @@ pub struct SuggestionColumn<'a> {
 
 Cabecalho (`[1]` ou `[2]`) em `theme.selected` quando focada e `theme.normal`
 quando nao, que e o verde dos prototipos. Cursor so na coluna focada.
+
+`selected` e `Option` porque o campo de texto e livre: o usuario digita por cima
+da sugestao, e a partir dai o texto nao corresponde a candidata nenhuma. A tela
+calcula o valor procurando o conteudo do campo entre as candidatas, entao o cursor
+aparece so quando o campo de fato contem uma delas. Marcar uma posicao fixa faria
+o cursor apontar para candidata diferente da que esta no campo, e a navegacao
+seguinte pareceria nao fazer nada.
 
 Hint sem o `Ajuda: "?"` que os prototipos mostram: ajuda nao tem desenho, e
 prometer tecla que nao faz nada e pior que nao prometer.
