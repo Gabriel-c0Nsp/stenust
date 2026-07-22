@@ -791,6 +791,14 @@ fn review_screen_has_no_title_banner() {
 }
 
 #[test]
+fn review_menu_item_count_matches_reducer_menu_length() {
+    assert_eq!(
+        stenust::ui::screens::review_batch::menu_items().len(),
+        stenust::app::update::REVIEW_MENU_LEN
+    );
+}
+
+#[test]
 fn review_screen_header_renders_without_a_dictionary_path() {
     let model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
 
