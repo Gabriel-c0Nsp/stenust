@@ -23,7 +23,18 @@ pub struct AddEntryState {
     pub translation: TextInput,
     pub category: Option<WordCategory>,
     pub focused: AddField,
-    pub flexao_index: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PluralState {
+    pub steno: TextInput,
+    pub translation: TextInput,
+    pub steno_candidates: Vec<String>,
+    pub word_candidates: Vec<String>,
+    pub steno_index: usize,
+    pub word_index: usize,
+    pub focused: AddField,
+    pub category: Option<WordCategory>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -41,6 +52,7 @@ pub enum AppFlow {
         selection: usize,
     },
     AddingEntry(AddEntryState),
+    SuggestingPlural(PluralState),
     ReviewingBatch {
         selection: usize,
         category: Option<WordCategory>,

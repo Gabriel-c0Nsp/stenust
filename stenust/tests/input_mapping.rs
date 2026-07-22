@@ -247,3 +247,97 @@ fn q_does_not_quit_while_a_batch_is_pending() {
         "quitting here would discard the pending batch silently"
     );
 }
+
+fn ctrl(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, crossterm::event::KeyModifiers::CONTROL)
+}
+
+fn plural_model() -> Model {
+    Model {
+        flow: AppFlow::SuggestingPlural(stenust::app::model::PluralState::default()),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn ctrl_arrows_drive_the_pipeline_and_the_suggestions() {
+    let model = plural_model();
+
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Right)),
+        Some(Message::SkipFlexao)
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Left)),
+        Some(Message::PreviousFlexao)
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Down)),
+        Some(Message::NextSuggestion)
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Up)),
+        Some(Message::PreviousSuggestion)
+    );
+}
+
+#[test]
+fn hyphen_and_plus_are_typed_not_treated_as_navigation() {
+    let model = plural_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('-'))),
+        Some(Message::EditInput(EditOp::Insert('-'))),
+        "the hyphen is a steno character and must stay typeable"
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('+'))),
+        Some(Message::EditInput(EditOp::Insert('+'))),
+        "plus is also typed, not used for navigation"
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Down)),
+        Some(Message::NextSuggestion),
+        "suggestion navigation lives on Ctrl+Down, not on a bare key"
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Up)),
+        Some(Message::PreviousSuggestion),
+        "suggestion navigation lives on Ctrl+Up, not on a bare key"
+    );
+}
+
+#[test]
+fn bare_arrows_still_move_the_text_cursor() {
+    let model = plural_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Left)),
+        Some(Message::EditInput(EditOp::Left))
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Right)),
+        Some(Message::EditInput(EditOp::Right))
+    );
+}
+
+#[test]
+fn enter_accepts_the_suggestion_and_tab_switches_column() {
+    let model = plural_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Enter)),
+        Some(Message::AdvanceFlexao)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Tab)),
+        Some(Message::ToggleField)
+    );
+}
+
+#[test]
+fn esc_aborts_the_plural_step() {
+    let model = plural_model();
+
+    assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
+}

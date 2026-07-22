@@ -73,7 +73,7 @@ fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     let items = vec![
         MenuItem::new(
             "adicionar",
-            Some("adicione novas palavras ao dicionario".into()),
+            Some("adicione novas palavras ao dicionário".into()),
         ),
         MenuItem::new("buscar", None),
         MenuItem::new("sair", None),
@@ -96,7 +96,7 @@ fn menu_marks_the_selected_item_with_arrow_and_inline_description() {
     };
 
     assert!(row(0).starts_with("> adicionar"));
-    assert!(row(0).contains("adicione novas palavras ao dicionario"));
+    assert!(row(0).contains("adicione novas palavras ao dicionário"));
     assert!(row(1).starts_with("  buscar"));
     assert!(!row(1).contains("adicione"));
     assert!(row(2).starts_with("  sair"));
@@ -149,7 +149,7 @@ fn main_menu_screen_shows_title_menu_and_footer() {
     assert!(dump.contains("███████╗"), "missing title art");
     assert!(dump.contains("> adicionar"), "missing selected menu item");
     assert!(
-        dump.contains("adicione novas palavras ao dicionario"),
+        dump.contains("adicione novas palavras ao dicionário"),
         "missing description"
     );
     assert!(dump.contains("Gabriel-c0Nsp"), "missing footer");
@@ -226,7 +226,7 @@ fn add_menu_screen_shows_category_options() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(dump.contains("> verbo"));
-    assert!(dump.contains("adicione incrementalmente flexoes verbais"));
+    assert!(dump.contains("adicione incrementalmente flexões verbais"));
     assert!(dump.contains("substantivo"));
 }
 
@@ -840,4 +840,203 @@ fn review_screen_header_abbreviates_the_home_directory_to_tilde() {
         !screen.contains(&home.display().to_string()),
         "expanded home prefix leaked into the header: screen = {screen:?}"
     );
+}
+
+fn render_suggestion_column(
+    candidates: &[String],
+    selected: Option<usize>,
+    focused: bool,
+    width: u16,
+    height: u16,
+) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| {
+            f.render_widget(
+                stenust::ui::widgets::suggestion_column::SuggestionColumn::new(
+                    candidates, selected, focused, &theme,
+                ),
+                f.area(),
+            );
+        })
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn a_focused_column_marks_the_selected_candidate() {
+    let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
+
+    let rows = render_suggestion_column(&candidates, Some(1), true, 30, 5);
+
+    let marked: Vec<&String> = rows
+        .iter()
+        .filter(|row| row.trim_start().starts_with('>'))
+        .collect();
+    assert_eq!(marked.len(), 1, "rows = {rows:?}");
+    assert!(marked[0].contains("cidadãos"), "rows = {rows:?}");
+}
+
+#[test]
+fn an_unfocused_column_marks_nothing() {
+    let candidates = vec!["cidadões".to_string(), "cidadãos".to_string()];
+
+    let rows = render_suggestion_column(&candidates, Some(1), false, 30, 5);
+
+    assert!(
+        rows.iter().all(|row| !row.trim_start().starts_with('>')),
+        "an unfocused column must not show a cursor: {rows:?}"
+    );
+    assert!(
+        rows.iter().any(|row| row.contains("cidadãos")),
+        "it still lists its candidates: {rows:?}"
+    );
+}
+
+#[test]
+fn an_empty_column_renders_nothing() {
+    let rows = render_suggestion_column(&[], None, true, 30, 5);
+
+    assert!(
+        rows.iter().all(|row| row.is_empty()),
+        "with no header left to draw, a column with no candidates has nothing to render: rows = {rows:?}"
+    );
+}
+
+fn plural_screen_rows(model: &Model, width: u16, height: u16) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::plural_step::render(model, &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+fn plural_model() -> Model {
+    Model {
+        flow: AppFlow::SuggestingPlural(stenust::app::model::PluralState {
+            steno: AppTextInput::new("KATS"),
+            translation: AppTextInput::new("gatos"),
+            steno_candidates: vec!["KATS".to_string()],
+            word_candidates: vec!["gatos".to_string()],
+            steno_index: 0,
+            word_index: 0,
+            focused: AddField::Steno,
+            category: None,
+        }),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn plural_screen_shows_both_columns_and_both_fields() {
+    let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
+
+    assert!(screen.contains("KATS"), "screen = {screen:?}");
+    assert!(screen.contains("gatos"), "screen = {screen:?}");
+    assert!(screen.contains("esteno"), "screen = {screen:?}");
+    assert!(screen.contains("palavra"), "screen = {screen:?}");
+}
+
+#[test]
+fn plural_screen_labels_the_step() {
+    let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
+
+    assert!(screen.contains("pluraliza"), "screen = {screen:?}");
+}
+
+#[test]
+fn plural_screen_shows_the_conflict_warning() {
+    let mut model = plural_model();
+    model.conflicts = vec![stenust::domain::conflict::Conflict {
+        steno: "KATS".to_string(),
+        existing_translation: "gatas".to_string(),
+        new_translation: "gatos".to_string(),
+        line: 42,
+    }];
+
+    let screen = plural_screen_rows(&model, 80, 24).join("\n");
+
+    assert!(screen.contains("gatas"), "screen = {screen:?}");
+}
+
+#[test]
+fn plural_screen_does_not_promise_a_help_key() {
+    let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
+
+    assert!(
+        !screen.contains("Ajuda"),
+        "help has no design yet, so the hint must not advertise it: {screen:?}"
+    );
+}
+
+#[test]
+fn plural_screen_hint_fits_80_columns_and_mentions_the_accept_key() {
+    let rows = plural_screen_rows(&plural_model(), 80, 24);
+    let hint_row = &rows[23];
+
+    assert_eq!(
+        hint_row,
+        "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestões: Ctrl+↑/↓ Abortar: <Esc>",
+        "hint must render intact at 80 columns, not truncated: rows = {rows:?}"
+    );
+}
+
+#[test]
+fn plural_screen_shows_no_marker_when_the_field_matches_no_candidate() {
+    let mut model = plural_model();
+    if let AppFlow::SuggestingPlural(state) = &mut model.flow {
+        state.steno_candidates = vec!["KATS".to_string(), "KATSZ".to_string()];
+        state.steno = AppTextInput::new("KATSX");
+        state.focused = AddField::Steno;
+    }
+
+    let rows = plural_screen_rows(&model, 80, 24);
+
+    assert!(
+        rows.iter().all(|row| !row.trim_start().starts_with('>')),
+        "field text matches none of the candidates, so no row should show a cursor: rows = {rows:?}"
+    );
+}
+
+#[test]
+fn plural_screen_shows_one_marker_when_the_field_matches_a_candidate() {
+    let mut model = plural_model();
+    if let AppFlow::SuggestingPlural(state) = &mut model.flow {
+        state.word_candidates = vec!["gatos".to_string(), "gatas".to_string()];
+        state.translation = AppTextInput::new("gatas");
+        state.focused = AddField::Translation;
+    }
+
+    let rows = plural_screen_rows(&model, 80, 24);
+
+    let marked: Vec<&String> = rows
+        .iter()
+        .filter(|row| row.trim_start().starts_with('>'))
+        .collect();
+    assert_eq!(marked.len(), 1, "rows = {rows:?}");
+    assert!(marked[0].contains("gatas"), "rows = {rows:?}");
 }

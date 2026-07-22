@@ -1,9 +1,12 @@
 use crate::app::effect::Effect;
 use crate::app::message::Message;
-use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState, SearchState};
+use crate::app::model::{
+    AddEntryState, AddField, AppFlow, Model, PluralState, RunningState, SearchState,
+};
 use crate::app::text_input::TextInput;
-use crate::domain::conflict::detect_conflict;
+use crate::domain::conflict::{detect_conflict, detect_conflict_in};
 use crate::domain::entry::{Entry, WordCategory};
+use crate::domain::pluralize::{pluralize_steno, pluralize_word};
 use crate::domain::search::search;
 
 pub const MENU_LEN: usize = 3;
@@ -104,6 +107,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     AddField::Steno => state.steno.apply(op),
                     AddField::Translation => state.translation.apply(op),
                 },
+                AppFlow::SuggestingPlural(state) => match state.focused {
+                    AddField::Steno => state.steno.apply(op),
+                    AddField::Translation => state.translation.apply(op),
+                },
                 AppFlow::Searching(state) => state.query.apply(op),
                 _ => {}
             }
@@ -114,19 +121,77 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             };
             recompute_search(&mut model, query_changed);
         }
-        Message::ToggleField => {
-            if let AppFlow::AddingEntry(state) = &mut model.flow {
+        Message::ToggleField => match &mut model.flow {
+            AppFlow::AddingEntry(state) => {
                 state.focused = match state.focused {
                     AddField::Steno => AddField::Translation,
                     AddField::Translation => AddField::Steno,
+                }
+            }
+            AppFlow::SuggestingPlural(state) => {
+                state.focused = match state.focused {
+                    AddField::Steno => AddField::Translation,
+                    AddField::Translation => AddField::Steno,
+                }
+            }
+            _ => {}
+        },
+        Message::AdvanceFlexao => {
+            let staged = match &model.flow {
+                AppFlow::SuggestingPlural(state) => Some((
+                    state.steno.value().to_string(),
+                    state.translation.value().to_string(),
+                    state.category.clone(),
+                )),
+                _ => None,
+            };
+            if let Some((steno, translation, category)) = staged {
+                let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
+                let clashes =
+                    detect_conflict_in(&model.dictionary, &model.pending, &steno, &translation);
+                match clashes {
+                    Some(conflict) => model.conflicts = vec![conflict],
+                    None if !incomplete => {
+                        model.conflicts.clear();
+                        model.pending.push(Entry::new(steno, translation));
+                        model.flow = AppFlow::ReviewingBatch {
+                            selection: 0,
+                            category,
+                        };
+                    }
+                    None => {}
+                }
+            }
+        }
+        Message::SkipFlexao => {
+            if let AppFlow::SuggestingPlural(state) = &model.flow {
+                let category = state.category.clone();
+                model.conflicts.clear();
+                model.flow = AppFlow::ReviewingBatch {
+                    selection: 0,
+                    category,
                 };
             }
         }
-        Message::AdvanceFlexao | Message::SkipFlexao => {
-            if let AppFlow::AddingEntry(state) = &mut model.flow {
-                state.flexao_index += 1;
+        Message::PreviousFlexao => {
+            if let AppFlow::SuggestingPlural(state) = &model.flow {
+                let category = state.category.clone();
+                let staged = model.pending.pop();
+                let mut editor = AddEntryState {
+                    category,
+                    ..Default::default()
+                };
+                if let Some(entry) = staged {
+                    editor.steno = TextInput::new(entry.steno);
+                    editor.translation = TextInput::new(entry.translation);
+                }
+                model.conflicts.clear();
+                model.flow = AppFlow::AddingEntry(editor);
+                recompute_conflicts(&mut model);
             }
         }
+        Message::NextSuggestion => move_suggestion(&mut model, 1),
+        Message::PreviousSuggestion => move_suggestion(&mut model, -1),
         Message::ConfirmEntry => {
             let staged = if let AppFlow::AddingEntry(ref state) = model.flow {
                 Some((
@@ -144,11 +209,25 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                         Some(conflict) => model.conflicts = vec![conflict],
                         None => {
                             model.conflicts.clear();
-                            model.pending.push(Entry::new(steno, translation));
-                            model.flow = AppFlow::ReviewingBatch {
-                                selection: 0,
-                                category,
+                            model
+                                .pending
+                                .push(Entry::new(steno.clone(), translation.clone()));
+                            let is_verb = category == Some(WordCategory::Verb);
+                            model.flow = if is_verb {
+                                AppFlow::ReviewingBatch {
+                                    selection: 0,
+                                    category,
+                                }
+                            } else {
+                                AppFlow::SuggestingPlural(plural_state(
+                                    &steno,
+                                    &translation,
+                                    category,
+                                ))
                             };
+                            if !is_verb {
+                                recompute_conflicts(&mut model);
+                            }
                         }
                     }
                 }
@@ -160,13 +239,16 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::ScrollPageDown => scroll_by(&mut model, PAGE_STEP as isize),
         Message::Cancel => {
             model.conflicts.clear();
-            if matches!(model.flow, AppFlow::ReviewingBatch { .. }) {
+            if matches!(
+                model.flow,
+                AppFlow::ReviewingBatch { .. } | AppFlow::SuggestingPlural(_)
+            ) {
                 model.pending.clear();
             }
             model.flow = match model.flow {
-                AppFlow::AddingEntry(_) | AppFlow::ReviewingBatch { .. } => {
-                    AppFlow::AddMenu { selection: 0 }
-                }
+                AppFlow::AddingEntry(_)
+                | AppFlow::ReviewingBatch { .. }
+                | AppFlow::SuggestingPlural(_) => AppFlow::AddMenu { selection: 0 },
                 _ => AppFlow::Browsing,
             };
         }
@@ -189,15 +271,29 @@ fn activate_review(
         }
         1 => {
             let staged = model.pending.pop();
-            let mut state = AddEntryState {
-                category,
-                ..Default::default()
+            model.flow = match staged {
+                None => AppFlow::AddingEntry(AddEntryState {
+                    category,
+                    ..Default::default()
+                }),
+                Some(entry) => {
+                    if model.pending.is_empty() {
+                        AppFlow::AddingEntry(AddEntryState {
+                            steno: TextInput::new(entry.steno),
+                            translation: TextInput::new(entry.translation),
+                            category,
+                            ..Default::default()
+                        })
+                    } else {
+                        let base = model.pending[0].clone();
+                        let mut state = plural_state(&base.steno, &base.translation, category);
+                        state.steno = TextInput::new(entry.steno);
+                        state.translation = TextInput::new(entry.translation);
+                        AppFlow::SuggestingPlural(state)
+                    }
+                }
             };
-            if let Some(entry) = staged {
-                state.steno = TextInput::new(entry.steno);
-                state.translation = TextInput::new(entry.translation);
-            }
-            model.flow = AppFlow::AddingEntry(state);
+            recompute_conflicts(model);
             None
         }
         2 => {
@@ -210,14 +306,26 @@ fn activate_review(
 }
 
 fn recompute_conflicts(model: &mut Model) {
-    if let AppFlow::AddingEntry(ref state) = model.flow {
-        model.conflicts = detect_conflict(
-            &model.dictionary,
-            state.steno.value(),
-            state.translation.value(),
-        )
-        .into_iter()
-        .collect();
+    let candidate = match &model.flow {
+        AppFlow::AddingEntry(state) => Some((
+            state.steno.value().to_string(),
+            state.translation.value().to_string(),
+            false,
+        )),
+        AppFlow::SuggestingPlural(state) => Some((
+            state.steno.value().to_string(),
+            state.translation.value().to_string(),
+            true,
+        )),
+        _ => return,
+    };
+    if let Some((steno, translation, against_batch)) = candidate {
+        let found = if against_batch {
+            detect_conflict_in(&model.dictionary, &model.pending, &steno, &translation)
+        } else {
+            detect_conflict(&model.dictionary, &steno, &translation)
+        };
+        model.conflicts = found.into_iter().collect();
     }
 }
 
@@ -239,4 +347,45 @@ fn scroll_by(model: &mut Model, delta: isize) {
         let last = state.results.len().saturating_sub(1) as isize;
         state.scroll = (state.scroll as isize + delta).clamp(0, last) as usize;
     }
+}
+
+fn plural_state(steno: &str, translation: &str, category: Option<WordCategory>) -> PluralState {
+    let steno_candidates = pluralize_steno(steno);
+    let word_candidates = pluralize_word(translation);
+    PluralState {
+        steno: TextInput::new(steno_candidates.first().cloned().unwrap_or_default()),
+        translation: TextInput::new(word_candidates.first().cloned().unwrap_or_default()),
+        steno_candidates,
+        word_candidates,
+        steno_index: 0,
+        word_index: 0,
+        focused: AddField::default(),
+        category,
+    }
+}
+
+fn move_suggestion(model: &mut Model, delta: isize) {
+    if let AppFlow::SuggestingPlural(state) = &mut model.flow {
+        match state.focused {
+            AddField::Steno => {
+                let len = state.steno_candidates.len();
+                if len == 0 {
+                    return;
+                }
+                state.steno_index =
+                    ((state.steno_index as isize + delta).rem_euclid(len as isize)) as usize;
+                state.steno = TextInput::new(state.steno_candidates[state.steno_index].clone());
+            }
+            AddField::Translation => {
+                let len = state.word_candidates.len();
+                if len == 0 {
+                    return;
+                }
+                state.word_index =
+                    ((state.word_index as isize + delta).rem_euclid(len as isize)) as usize;
+                state.translation = TextInput::new(state.word_candidates[state.word_index].clone());
+            }
+        }
+    }
+    recompute_conflicts(model);
 }
