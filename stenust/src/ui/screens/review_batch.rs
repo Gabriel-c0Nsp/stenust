@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -10,6 +12,7 @@ use crate::ui::widgets::menu::{Menu, MenuItem};
 
 const INDENT: u16 = 3;
 const HINT: &str = "Salvar: <Enter>   Navegar: <setas>   Cancelar: <Esc>";
+const ELLIPSIS: &str = "...";
 
 pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     let selection = match model.flow {
@@ -36,8 +39,9 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     ])
     .areas(frame.area());
 
+    let header_width = header_area.width.saturating_sub(INDENT);
     frame.render_widget(
-        Paragraph::new(Line::styled(header(model), theme.description)),
+        Paragraph::new(Line::styled(header(model, header_width), theme.description)),
         indent(header_area),
     );
 
@@ -71,13 +75,46 @@ pub fn menu_items() -> Vec<MenuItem> {
     ]
 }
 
-fn header(model: &Model) -> String {
+fn header(model: &Model, width: u16) -> String {
     let count = model.pending.len();
     let noun = if count == 1 { "entrada" } else { "entradas" };
-    match model.dictionary.path() {
-        Some(path) => format!("{count} {noun} a salvar em {}:", path.display()),
+    let text = match model.dictionary.path() {
+        Some(path) => format!("{count} {noun} a salvar em {}:", abbreviate_home(path)),
         None => format!("{count} {noun} a salvar:"),
+    };
+    truncate_left(&text, width as usize)
+}
+
+fn abbreviate_home(path: &Path) -> String {
+    let Some(home) = dirs::home_dir() else {
+        return path.display().to_string();
+    };
+    let Ok(rest) = path.strip_prefix(&home) else {
+        return path.display().to_string();
+    };
+    let rest_display = rest.display().to_string();
+    if rest_display.is_empty() {
+        "~".to_string()
+    } else {
+        format!("~{}{rest_display}", std::path::MAIN_SEPARATOR)
     }
+}
+
+fn truncate_left(text: &str, width: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= width {
+        return text.to_string();
+    }
+
+    let ellipsis_len = ELLIPSIS.chars().count();
+    if width <= ellipsis_len {
+        let start = chars.len() - width;
+        return chars[start..].iter().collect();
+    }
+
+    let tail_len = width - ellipsis_len;
+    let start = chars.len() - tail_len;
+    format!("{ELLIPSIS}{}", chars[start..].iter().collect::<String>())
 }
 
 fn indent(area: Rect) -> Rect {

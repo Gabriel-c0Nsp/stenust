@@ -789,3 +789,47 @@ fn review_screen_has_no_title_banner() {
 
     assert!(!screen.contains("███████╗"), "screen = {screen:?}");
 }
+
+#[test]
+fn review_screen_header_renders_without_a_dictionary_path() {
+    let model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+
+    let screen = render_review_screen(&model, 70, 14).join("\n");
+
+    assert!(
+        screen.contains("1 entrada a salvar:"),
+        "screen = {screen:?}"
+    );
+}
+
+#[test]
+fn review_screen_header_keeps_the_filename_visible_at_narrow_widths() {
+    let long_path =
+        std::path::Path::new("/home/gabriel/.local/share/plover/plover/portugues-brasileiro.json");
+    let mut model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+    model.dictionary = Dictionary::open(long_path).unwrap();
+
+    for width in [80u16, 60u16] {
+        let screen = render_review_screen(&model, width, 14).join("\n");
+        assert!(
+            screen.contains("portugues-brasileiro.json"),
+            "width {width}: filename was truncated, screen = {screen:?}"
+        );
+    }
+}
+
+#[test]
+fn review_screen_header_abbreviates_the_home_directory_to_tilde() {
+    let home = dirs::home_dir().expect("home dir");
+    let path = home.join("plover").join("main.json");
+    let mut model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+    model.dictionary = Dictionary::open(&path).unwrap();
+
+    let screen = render_review_screen(&model, 80, 14).join("\n");
+
+    assert!(screen.contains('~'), "screen = {screen:?}");
+    assert!(
+        !screen.contains(&home.display().to_string()),
+        "expanded home prefix leaked into the header: screen = {screen:?}"
+    );
+}
