@@ -62,42 +62,14 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     3 => model.running_state = RunningState::Done,
                     _ => {}
                 }
-            } else {
-                let review = match &model.flow {
-                    AppFlow::ReviewingBatch {
-                        selection,
-                        category,
-                    } => Some((*selection, category.clone())),
-                    _ => None,
-                };
-                if let Some((selection, category)) = review {
-                    match selection {
-                        0 => {
-                            for entry in std::mem::take(&mut model.pending) {
-                                model.dictionary.insert(entry.steno, entry.translation);
-                            }
-                            model.flow = AppFlow::AddMenu { selection: 0 };
-                            effect = Some(Effect::SaveDictionary);
-                        }
-                        1 => {
-                            let staged = model.pending.pop();
-                            let mut state = AddEntryState {
-                                category,
-                                ..Default::default()
-                            };
-                            if let Some(entry) = staged {
-                                state.steno = TextInput::new(entry.steno);
-                                state.translation = TextInput::new(entry.translation);
-                            }
-                            model.flow = AppFlow::AddingEntry(state);
-                        }
-                        2 => {
-                            model.pending.clear();
-                            model.flow = AppFlow::AddMenu { selection: 0 };
-                        }
-                        _ => {}
-                    }
-                }
+            } else if let AppFlow::ReviewingBatch {
+                selection,
+                category,
+            } = &model.flow
+            {
+                let selection = *selection;
+                let category = category.clone();
+                effect = activate_review(&mut model, selection, category);
             }
         }
         Message::StartAddEntry => model.flow = AppFlow::AddMenu { selection: 0 },
@@ -200,6 +172,41 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         }
     }
     (model, effect)
+}
+
+fn activate_review(
+    model: &mut Model,
+    selection: usize,
+    category: Option<WordCategory>,
+) -> Option<Effect> {
+    match selection {
+        0 => {
+            for entry in std::mem::take(&mut model.pending) {
+                model.dictionary.insert(entry.steno, entry.translation);
+            }
+            model.flow = AppFlow::AddMenu { selection: 0 };
+            Some(Effect::SaveDictionary)
+        }
+        1 => {
+            let staged = model.pending.pop();
+            let mut state = AddEntryState {
+                category,
+                ..Default::default()
+            };
+            if let Some(entry) = staged {
+                state.steno = TextInput::new(entry.steno);
+                state.translation = TextInput::new(entry.translation);
+            }
+            model.flow = AppFlow::AddingEntry(state);
+            None
+        }
+        2 => {
+            model.pending.clear();
+            model.flow = AppFlow::AddMenu { selection: 0 };
+            None
+        }
+        _ => None,
+    }
 }
 
 fn recompute_conflicts(model: &mut Model) {
