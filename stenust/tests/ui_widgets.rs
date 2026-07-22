@@ -673,3 +673,119 @@ fn result_list_reports_an_empty_result_set() {
 
     assert_eq!(rows[0], "nenhum resultado");
 }
+
+fn render_review_screen(model: &Model, width: u16, height: u16) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::review_batch::render(model, &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+fn review_model(pending: Vec<stenust::domain::entry::Entry>) -> Model {
+    Model {
+        pending,
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+        },
+        ..Model::default()
+    }
+}
+
+#[test]
+fn review_screen_lists_the_pending_entries_and_the_actions() {
+    let model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+
+    let rows = render_review_screen(&model, 70, 14);
+    let screen = rows.join("\n");
+
+    assert!(screen.contains(r#""KAT": "gato""#), "screen = {screen:?}");
+    assert!(screen.contains("salvar"), "screen = {screen:?}");
+    assert!(screen.contains("voltar a editar"), "screen = {screen:?}");
+    assert!(screen.contains("cancelar"), "screen = {screen:?}");
+}
+
+#[test]
+fn review_screen_header_uses_the_singular_for_one_entry() {
+    let model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+
+    let screen = render_review_screen(&model, 70, 14).join("\n");
+
+    assert!(screen.contains("1 entrada a salvar"), "screen = {screen:?}");
+    assert!(!screen.contains("1 entradas"), "screen = {screen:?}");
+}
+
+#[test]
+fn review_screen_header_uses_the_plural_for_several_entries() {
+    let model = review_model(vec![
+        stenust::domain::entry::Entry::new("KAT", "gato"),
+        stenust::domain::entry::Entry::new("KATS", "gatos"),
+    ]);
+
+    let screen = render_review_screen(&model, 70, 14).join("\n");
+
+    assert!(
+        screen.contains("2 entradas a salvar"),
+        "screen = {screen:?}"
+    );
+}
+
+#[test]
+fn review_screen_names_the_target_dictionary() {
+    let mut model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+    model.dictionary = Dictionary::open(std::path::Path::new("alvo.json")).unwrap();
+
+    let screen = render_review_screen(&model, 70, 14).join("\n");
+
+    assert!(screen.contains("alvo.json"), "screen = {screen:?}");
+}
+
+#[test]
+fn review_screen_marks_the_selected_action() {
+    let mut model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+    model.flow = AppFlow::ReviewingBatch {
+        selection: 1,
+        category: None,
+    };
+
+    let rows = render_review_screen(&model, 70, 14);
+    let marked: Vec<&String> = rows
+        .iter()
+        .filter(|row| row.trim_start().starts_with('>'))
+        .collect();
+
+    assert_eq!(marked.len(), 1, "rows = {rows:?}");
+    assert!(marked[0].contains("voltar a editar"), "rows = {rows:?}");
+}
+
+#[test]
+fn review_screen_shows_the_navigation_hint() {
+    let model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+
+    let screen = render_review_screen(&model, 70, 14).join("\n");
+
+    assert!(screen.contains("<Esc>"), "screen = {screen:?}");
+    assert!(screen.contains("<Enter>"), "screen = {screen:?}");
+}
+
+#[test]
+fn review_screen_has_no_title_banner() {
+    let model = review_model(vec![stenust::domain::entry::Entry::new("KAT", "gato")]);
+
+    let screen = render_review_screen(&model, 70, 14).join("\n");
+
+    assert!(!screen.contains("███████╗"), "screen = {screen:?}");
+}
