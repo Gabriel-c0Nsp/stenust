@@ -292,7 +292,18 @@ fn hyphen_and_plus_are_typed_not_treated_as_navigation() {
     );
     assert_eq!(
         map_key(&model, key(KeyCode::Char('+'))),
-        Some(Message::EditInput(EditOp::Insert('+')))
+        Some(Message::EditInput(EditOp::Insert('+'))),
+        "plus is also typed, not used for navigation"
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Down)),
+        Some(Message::NextSuggestion),
+        "suggestion navigation lives on Ctrl+Down, not on a bare key"
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Up)),
+        Some(Message::PreviousSuggestion),
+        "suggestion navigation lives on Ctrl+Up, not on a bare key"
     );
 }
 
