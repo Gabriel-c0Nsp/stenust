@@ -12,7 +12,7 @@ pub fn map_key(model: &Model, key: KeyEvent) -> Option<Message> {
         AppFlow::Browsing => map_menu_key(key),
         AppFlow::AddMenu { .. } => map_add_menu_key(key),
         AppFlow::AddingEntry(_) => map_add_entry_key(key),
-        AppFlow::ReviewingBatch { .. } => map_menu_key(key),
+        AppFlow::ReviewingBatch { .. } => map_review_key(key),
         AppFlow::Searching(_) => map_search_key(key),
         AppFlow::ResolvingConflict => map_menu_key(key),
     }
@@ -69,6 +69,16 @@ fn map_search_key(key: KeyEvent) -> Option<Message> {
         KeyCode::Home => Some(Message::EditInput(EditOp::Home)),
         KeyCode::End => Some(Message::EditInput(EditOp::End)),
         KeyCode::Char(c) => Some(Message::EditInput(EditOp::Insert(c))),
+        _ => None,
+    }
+}
+
+fn map_review_key(key: KeyEvent) -> Option<Message> {
+    match key.code {
+        KeyCode::Esc => Some(Message::Cancel),
+        KeyCode::Up | KeyCode::Char('k') => Some(Message::MenuUp),
+        KeyCode::Down | KeyCode::Char('j') => Some(Message::MenuDown),
+        KeyCode::Enter => Some(Message::MenuActivate),
         _ => None,
     }
 }
