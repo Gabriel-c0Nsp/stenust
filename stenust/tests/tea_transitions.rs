@@ -45,20 +45,18 @@ fn selecting_the_verb_category_is_recorded() {
 }
 
 #[test]
-fn skip_flexao_advances_the_pipeline_without_inserting() {
-    let start = Model {
-        flow: AppFlow::AddingEntry(AddEntryState::default()),
-        ..Model::default()
-    };
-    let entries_before = start.dictionary.len();
+fn skip_flexao_reaches_the_review_without_staging_a_plural() {
+    let start = noun_at_plural_step();
+    let staged_before = start.pending.len();
 
     let model = apply(start, Message::SkipFlexao);
 
-    match model.flow {
-        AppFlow::AddingEntry(state) => assert_eq!(state.flexao_index, 1),
-        other => panic!("expected AddingEntry, got {other:?}"),
-    }
-    assert_eq!(model.dictionary.len(), entries_before);
+    assert!(matches!(model.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(
+        model.pending.len(),
+        staged_before,
+        "skipping must not add the plural to the batch"
+    );
 }
 
 #[test]
@@ -277,7 +275,7 @@ fn confirm_entry_without_conflict_opens_the_review_screen() {
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: TextInput::new("KAT"),
             translation: TextInput::new("gato"),
-            category: Some(WordCategory::Noun),
+            category: Some(WordCategory::Verb),
             ..Default::default()
         }),
         ..Model::default()
@@ -289,7 +287,7 @@ fn confirm_entry_without_conflict_opens_the_review_screen() {
         model.flow,
         AppFlow::ReviewingBatch {
             selection: 0,
-            category: Some(WordCategory::Noun),
+            category: Some(WordCategory::Verb),
         }
     );
 }
@@ -596,7 +594,7 @@ fn reviewing_model() -> Model {
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: TextInput::new("KAT"),
             translation: TextInput::new("gato"),
-            category: Some(WordCategory::Noun),
+            category: Some(WordCategory::Verb),
             ..Default::default()
         }),
         ..Model::default()
@@ -632,7 +630,7 @@ fn going_back_to_edit_returns_the_entry_to_the_fields() {
         AppFlow::AddingEntry(state) => {
             assert_eq!(state.steno.value(), "KAT");
             assert_eq!(state.translation.value(), "gato");
-            assert_eq!(state.category, Some(WordCategory::Noun));
+            assert_eq!(state.category, Some(WordCategory::Verb));
         }
         other => panic!("expected AddingEntry, got {other:?}"),
     }
@@ -673,7 +671,7 @@ fn review_menu_navigation_wraps_around() {
         model.flow,
         AppFlow::ReviewingBatch {
             selection: 2,
-            category: Some(WordCategory::Noun),
+            category: Some(WordCategory::Verb),
         }
     );
 
@@ -682,7 +680,186 @@ fn review_menu_navigation_wraps_around() {
         model.flow,
         AppFlow::ReviewingBatch {
             selection: 0,
-            category: Some(WordCategory::Noun),
+            category: Some(WordCategory::Verb),
         }
     );
+}
+
+fn noun_at_plural_step() -> Model {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    apply(start, Message::ConfirmEntry)
+}
+
+fn plural_state(model: &Model) -> &stenust::app::model::PluralState {
+    match &model.flow {
+        AppFlow::SuggestingPlural(state) => state,
+        other => panic!("expected SuggestingPlural, got {other:?}"),
+    }
+}
+
+#[test]
+fn confirming_a_noun_opens_the_plural_step_with_candidates() {
+    let model = noun_at_plural_step();
+
+    let state = plural_state(&model);
+    assert_eq!(state.steno_candidates, vec!["KATS"]);
+    assert_eq!(state.word_candidates, vec!["gatos"]);
+    assert_eq!(state.steno.value(), "KATS");
+    assert_eq!(state.translation.value(), "gatos");
+    assert_eq!(model.pending.len(), 1, "the base entry is already staged");
+}
+
+#[test]
+fn confirming_a_verb_goes_straight_to_the_review() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("SKREW"),
+            translation: TextInput::new("escrevo"),
+            category: Some(WordCategory::Verb),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let model = apply(start, Message::ConfirmEntry);
+
+    assert!(matches!(model.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(model.pending.len(), 1);
+}
+
+#[test]
+fn accepting_the_plural_stages_it_and_reaches_the_review() {
+    let model = apply(noun_at_plural_step(), Message::AdvanceFlexao);
+
+    assert!(matches!(model.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(
+        model.pending,
+        vec![
+            stenust::domain::entry::Entry::new("KAT", "gato"),
+            stenust::domain::entry::Entry::new("KATS", "gatos"),
+        ]
+    );
+}
+
+#[test]
+fn stepping_back_unstages_the_base_entry() {
+    let model = apply(noun_at_plural_step(), Message::PreviousFlexao);
+
+    assert!(
+        model.pending.is_empty(),
+        "stepping back pops what the step produced"
+    );
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn suggestion_navigation_moves_the_focused_column_and_fills_its_field() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("SKTAOD"),
+            translation: TextInput::new("cidadão"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::ToggleField);
+
+    let model = apply(model, Message::NextSuggestion);
+
+    let state = plural_state(&model);
+    assert_eq!(state.word_index, 1);
+    assert_eq!(state.translation.value(), "cidadãos");
+    assert_eq!(state.steno_index, 0, "the unfocused column must not move");
+}
+
+#[test]
+fn suggestion_navigation_wraps_around() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("SKTAOD"),
+            translation: TextInput::new("cidadão"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::ToggleField);
+
+    let model = apply(model, Message::PreviousSuggestion);
+
+    assert_eq!(plural_state(&model).word_index, 2);
+}
+
+#[test]
+fn a_conflicting_plural_blocks_the_step() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert("KATS", "gatas");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::EditInput(EditOp::End));
+
+    assert!(!model.conflicts.is_empty(), "the suggested plural clashes");
+
+    let model = apply(model, Message::AdvanceFlexao);
+
+    assert!(
+        matches!(model.flow, AppFlow::SuggestingPlural(_)),
+        "a conflict keeps the user on the step"
+    );
+    assert_eq!(model.pending.len(), 1, "only the base is staged");
+}
+
+#[test]
+fn a_plural_clashing_with_the_base_entry_is_caught() {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::EditInput(EditOp::Backspace));
+
+    assert!(
+        !model.conflicts.is_empty(),
+        "KAT is staged but not written, and detect_conflict_in must still see it"
+    );
+}
+
+#[test]
+fn cancelling_the_plural_step_discards_the_whole_batch() {
+    let model = apply(noun_at_plural_step(), Message::Cancel);
+
+    assert!(model.pending.is_empty());
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
 }
