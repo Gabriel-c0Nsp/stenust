@@ -187,6 +187,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 }
                 model.conflicts.clear();
                 model.flow = AppFlow::AddingEntry(editor);
+                recompute_conflicts(&mut model);
             }
         }
         Message::NextSuggestion => move_suggestion(&mut model, 1),
