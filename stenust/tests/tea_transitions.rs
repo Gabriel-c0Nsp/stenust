@@ -4,7 +4,7 @@ use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
 use stenust::app::text_input::{EditOp, TextInput};
 use stenust::app::update::update;
 use stenust::domain::dictionary::Dictionary;
-use stenust::domain::entry::WordCategory;
+use stenust::domain::entry::{Entry, WordCategory};
 
 fn apply(model: Model, message: Message) -> Model {
     update(model, message).0
@@ -62,7 +62,7 @@ fn skip_flexao_advances_the_pipeline_without_inserting() {
 }
 
 #[test]
-fn confirm_entry_inserts_into_the_dictionary() {
+fn confirm_entry_stages_the_entry_without_writing() {
     let start = Model {
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: TextInput::new("KAT"),
@@ -73,9 +73,18 @@ fn confirm_entry_inserts_into_the_dictionary() {
         ..Model::default()
     };
 
-    let model = apply(start, Message::ConfirmEntry);
+    let (model, effect) = update(start, Message::ConfirmEntry);
 
-    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+    assert_eq!(
+        effect, None,
+        "confirming stages, it must not request a save"
+    );
+    assert_eq!(
+        model.dictionary.get("KAT"),
+        None,
+        "nothing reaches the dictionary before Salvar"
+    );
+    assert_eq!(model.pending, vec![Entry::new("KAT", "gato")]);
 }
 
 #[test]
@@ -263,11 +272,12 @@ fn confirm_entry_blocks_and_keeps_editing_when_conflicting() {
 }
 
 #[test]
-fn confirm_entry_without_conflict_returns_to_add_menu() {
+fn confirm_entry_without_conflict_opens_the_review_screen() {
     let start = Model {
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: TextInput::new("KAT"),
             translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
             ..Default::default()
         }),
         ..Model::default()
@@ -275,12 +285,17 @@ fn confirm_entry_without_conflict_returns_to_add_menu() {
 
     let model = apply(start, Message::ConfirmEntry);
 
-    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
-    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+    assert_eq!(
+        model.flow,
+        AppFlow::ReviewingBatch {
+            selection: 0,
+            category: Some(WordCategory::Noun),
+        }
+    );
 }
 
 #[test]
-fn confirming_a_clean_entry_requests_a_save() {
+fn confirming_a_clean_entry_requests_no_save() {
     let model = Model {
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: TextInput::new("KAT"),
@@ -292,8 +307,11 @@ fn confirming_a_clean_entry_requests_a_save() {
 
     let (model, effect) = update(model, Message::ConfirmEntry);
 
-    assert_eq!(effect, Some(Effect::SaveDictionary));
-    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+    assert_eq!(
+        effect, None,
+        "nothing is written until the user picks Salvar"
+    );
+    assert_eq!(model.dictionary.get("KAT"), None);
 }
 
 #[test]
@@ -317,6 +335,10 @@ fn confirming_a_conflicting_entry_requests_no_save() {
         "a conflict blocks the insert, so there is nothing to save"
     );
     assert_eq!(model.dictionary.get("KAT"), Some("gata"));
+    assert!(
+        model.pending.is_empty(),
+        "a blocked entry must not be staged"
+    );
 }
 
 #[test]
@@ -343,6 +365,10 @@ fn confirm_entry_with_both_fields_empty_inserts_nothing() {
         "an empty entry must not be reported as a conflict"
     );
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert!(
+        model.pending.is_empty(),
+        "a blocked entry must not be staged"
+    );
 }
 
 #[test]
@@ -365,6 +391,10 @@ fn confirm_entry_with_empty_steno_and_filled_translation_inserts_nothing() {
         "an empty steno must not be reported as a conflict"
     );
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert!(
+        model.pending.is_empty(),
+        "a blocked entry must not be staged"
+    );
 }
 
 #[test]
@@ -387,6 +417,10 @@ fn confirm_entry_with_filled_steno_and_empty_translation_inserts_nothing() {
         "an empty translation must not be reported as a conflict"
     );
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert!(
+        model.pending.is_empty(),
+        "a blocked entry must not be staged"
+    );
 }
 
 #[test]
@@ -413,6 +447,10 @@ fn confirm_entry_with_whitespace_only_values_inserts_nothing() {
         "whitespace-only values must not be reported as a conflict"
     );
     assert!(matches!(model.flow, AppFlow::AddingEntry(_)));
+    assert!(
+        model.pending.is_empty(),
+        "a blocked entry must not be staged"
+    );
 }
 
 #[test]
@@ -551,4 +589,100 @@ fn cancel_leaves_search_without_quitting_the_app() {
 
     assert_eq!(model.flow, AppFlow::Browsing);
     assert_eq!(model.running_state, RunningState::Running);
+}
+
+fn reviewing_model() -> Model {
+    let start = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KAT"),
+            translation: TextInput::new("gato"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+    apply(start, Message::ConfirmEntry)
+}
+
+#[test]
+fn saving_writes_the_whole_batch_and_requests_a_save() {
+    let model = reviewing_model();
+
+    let (model, effect) = update(model, Message::MenuActivate);
+
+    assert_eq!(effect, Some(Effect::SaveDictionary));
+    assert_eq!(model.dictionary.get("KAT"), Some("gato"));
+    assert!(model.pending.is_empty(), "the batch is consumed by saving");
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn going_back_to_edit_returns_the_entry_to_the_fields() {
+    let model = reviewing_model();
+    let model = apply(model, Message::MenuDown);
+
+    let (model, effect) = update(model, Message::MenuActivate);
+
+    assert_eq!(effect, None, "going back writes nothing");
+    assert!(
+        model.pending.is_empty(),
+        "the entry leaves the batch so confirming again does not duplicate it"
+    );
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn cancelling_discards_the_batch_without_writing() {
+    let model = reviewing_model();
+    let model = apply(model, Message::MenuDown);
+    let model = apply(model, Message::MenuDown);
+
+    let (model, effect) = update(model, Message::MenuActivate);
+
+    assert_eq!(effect, None, "cancelling must never request a save");
+    assert!(model.pending.is_empty());
+    assert_eq!(model.dictionary.get("KAT"), None);
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn esc_on_the_review_screen_discards_the_batch() {
+    let model = reviewing_model();
+
+    let (model, effect) = update(model, Message::Cancel);
+
+    assert_eq!(effect, None);
+    assert!(model.pending.is_empty());
+    assert_eq!(model.dictionary.get("KAT"), None);
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn review_menu_navigation_wraps_around() {
+    let model = reviewing_model();
+
+    let model = apply(model, Message::MenuUp);
+    assert_eq!(
+        model.flow,
+        AppFlow::ReviewingBatch {
+            selection: 2,
+            category: Some(WordCategory::Noun),
+        }
+    );
+
+    let model = apply(model, Message::MenuDown);
+    assert_eq!(
+        model.flow,
+        AppFlow::ReviewingBatch {
+            selection: 0,
+            category: Some(WordCategory::Noun),
+        }
+    );
 }

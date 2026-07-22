@@ -3,11 +3,12 @@ use crate::app::message::Message;
 use crate::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState, SearchState};
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::detect_conflict;
-use crate::domain::entry::WordCategory;
+use crate::domain::entry::{Entry, WordCategory};
 use crate::domain::search::search;
 
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
+pub const REVIEW_MENU_LEN: usize = 3;
 pub const PAGE_STEP: usize = 10;
 
 pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
@@ -17,6 +18,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::MenuUp => {
             if let AppFlow::AddMenu { selection } = &mut model.flow {
                 *selection = (*selection + ADD_MENU_LEN - 1) % ADD_MENU_LEN;
+            } else if let AppFlow::ReviewingBatch { selection, .. } = &mut model.flow {
+                *selection = (*selection + REVIEW_MENU_LEN - 1) % REVIEW_MENU_LEN;
             } else if model.flow == AppFlow::Browsing {
                 model.menu_selection = (model.menu_selection + MENU_LEN - 1) % MENU_LEN;
             }
@@ -24,6 +27,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::MenuDown => {
             if let AppFlow::AddMenu { selection } = &mut model.flow {
                 *selection = (*selection + 1) % ADD_MENU_LEN;
+            } else if let AppFlow::ReviewingBatch { selection, .. } = &mut model.flow {
+                *selection = (*selection + 1) % REVIEW_MENU_LEN;
             } else if model.flow == AppFlow::Browsing {
                 model.menu_selection = (model.menu_selection + 1) % MENU_LEN;
             }
@@ -57,6 +62,14 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     3 => model.running_state = RunningState::Done,
                     _ => {}
                 }
+            } else if let AppFlow::ReviewingBatch {
+                selection,
+                category,
+            } = &model.flow
+            {
+                let selection = *selection;
+                let category = category.clone();
+                effect = activate_review(&mut model, selection, category);
             }
         }
         Message::StartAddEntry => model.flow = AppFlow::AddMenu { selection: 0 },
@@ -115,24 +128,27 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             }
         }
         Message::ConfirmEntry => {
-            let pair = if let AppFlow::AddingEntry(ref state) = model.flow {
+            let staged = if let AppFlow::AddingEntry(ref state) = model.flow {
                 Some((
                     state.steno.value().to_string(),
                     state.translation.value().to_string(),
+                    state.category.clone(),
                 ))
             } else {
                 None
             };
-            if let Some((steno, translation)) = pair {
+            if let Some((steno, translation, category)) = staged {
                 let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
                 if !incomplete {
                     match detect_conflict(&model.dictionary, &steno, &translation) {
                         Some(conflict) => model.conflicts = vec![conflict],
                         None => {
                             model.conflicts.clear();
-                            model.dictionary.insert(steno, translation);
-                            model.flow = AppFlow::AddMenu { selection: 0 };
-                            effect = Some(Effect::SaveDictionary);
+                            model.pending.push(Entry::new(steno, translation));
+                            model.flow = AppFlow::ReviewingBatch {
+                                selection: 0,
+                                category,
+                            };
                         }
                     }
                 }
@@ -144,13 +160,53 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         Message::ScrollPageDown => scroll_by(&mut model, PAGE_STEP as isize),
         Message::Cancel => {
             model.conflicts.clear();
+            if matches!(model.flow, AppFlow::ReviewingBatch { .. }) {
+                model.pending.clear();
+            }
             model.flow = match model.flow {
-                AppFlow::AddingEntry(_) => AppFlow::AddMenu { selection: 0 },
+                AppFlow::AddingEntry(_) | AppFlow::ReviewingBatch { .. } => {
+                    AppFlow::AddMenu { selection: 0 }
+                }
                 _ => AppFlow::Browsing,
             };
         }
     }
     (model, effect)
+}
+
+fn activate_review(
+    model: &mut Model,
+    selection: usize,
+    category: Option<WordCategory>,
+) -> Option<Effect> {
+    match selection {
+        0 => {
+            for entry in std::mem::take(&mut model.pending) {
+                model.dictionary.insert(entry.steno, entry.translation);
+            }
+            model.flow = AppFlow::AddMenu { selection: 0 };
+            Some(Effect::SaveDictionary)
+        }
+        1 => {
+            let staged = model.pending.pop();
+            let mut state = AddEntryState {
+                category,
+                ..Default::default()
+            };
+            if let Some(entry) = staged {
+                state.steno = TextInput::new(entry.steno);
+                state.translation = TextInput::new(entry.translation);
+            }
+            model.flow = AppFlow::AddingEntry(state);
+            None
+        }
+        2 => {
+            model.pending.clear();
+            model.flow = AppFlow::AddMenu { selection: 0 };
+            None
+        }
+        _ => None,
+    }
 }
 
 fn recompute_conflicts(model: &mut Model) {

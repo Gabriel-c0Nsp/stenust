@@ -199,3 +199,51 @@ fn search_editing_keys_are_forwarded_to_the_text_input() {
         Some(Message::EditInput(EditOp::End))
     );
 }
+
+fn reviewing_model() -> Model {
+    Model {
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+        },
+        ..Model::default()
+    }
+}
+
+#[test]
+fn review_arrows_and_vim_keys_navigate_the_menu() {
+    let model = reviewing_model();
+
+    assert_eq!(map_key(&model, key(KeyCode::Up)), Some(Message::MenuUp));
+    assert_eq!(map_key(&model, key(KeyCode::Down)), Some(Message::MenuDown));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('k'))),
+        Some(Message::MenuUp)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('j'))),
+        Some(Message::MenuDown)
+    );
+}
+
+#[test]
+fn review_enter_activates_and_esc_cancels() {
+    let model = reviewing_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Enter)),
+        Some(Message::MenuActivate)
+    );
+    assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
+}
+
+#[test]
+fn q_does_not_quit_while_a_batch_is_pending() {
+    let model = reviewing_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('q'))),
+        None,
+        "quitting here would discard the pending batch silently"
+    );
+}

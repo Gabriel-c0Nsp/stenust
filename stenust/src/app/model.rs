@@ -1,7 +1,7 @@
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::Conflict;
 use crate::domain::dictionary::Dictionary;
-use crate::domain::entry::WordCategory;
+use crate::domain::entry::{Entry, WordCategory};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum RunningState {
@@ -41,6 +41,10 @@ pub enum AppFlow {
         selection: usize,
     },
     AddingEntry(AddEntryState),
+    ReviewingBatch {
+        selection: usize,
+        category: Option<WordCategory>,
+    },
     ResolvingConflict,
     Searching(SearchState),
 }
@@ -52,4 +56,5 @@ pub struct Model {
     pub flow: AppFlow,
     pub menu_selection: usize,
     pub conflicts: Vec<Conflict>,
+    pub pending: Vec<Entry>,
 }
