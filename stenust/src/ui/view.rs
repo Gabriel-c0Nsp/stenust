@@ -2,7 +2,7 @@ use ratatui::Frame;
 use ratatui::widgets::Paragraph;
 
 use crate::app::model::{AppFlow, Model};
-use crate::ui::screens::{add_entry, add_menu, main_menu, review_batch, search};
+use crate::ui::screens::{add_entry, add_menu, main_menu, plural_step, review_batch, search};
 use crate::ui::theme::Theme;
 
 pub fn view(model: &Model, frame: &mut Frame) {
@@ -11,7 +11,7 @@ pub fn view(model: &Model, frame: &mut Frame) {
         AppFlow::Browsing => main_menu::render(model, &theme, frame),
         AppFlow::AddMenu { .. } => add_menu::render(model, &theme, frame),
         AppFlow::AddingEntry(_) => add_entry::render(model, &theme, frame),
-        AppFlow::SuggestingPlural(_) => placeholder(frame),
+        AppFlow::SuggestingPlural(_) => plural_step::render(model, &theme, frame),
         AppFlow::ReviewingBatch { .. } => review_batch::render(model, &theme, frame),
         AppFlow::Searching(_) => search::render(model, &theme, frame),
         AppFlow::ResolvingConflict => placeholder(frame),

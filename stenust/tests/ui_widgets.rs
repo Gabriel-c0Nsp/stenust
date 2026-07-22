@@ -942,3 +942,83 @@ fn an_empty_column_renders_only_its_header() {
 
     assert!(rows[0].contains("[1]"), "rows = {rows:?}");
 }
+
+fn plural_screen_rows(model: &Model, width: u16, height: u16) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::plural_step::render(model, &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+fn plural_model() -> Model {
+    Model {
+        flow: AppFlow::SuggestingPlural(stenust::app::model::PluralState {
+            steno: AppTextInput::new("KATS"),
+            translation: AppTextInput::new("gatos"),
+            steno_candidates: vec!["KATS".to_string()],
+            word_candidates: vec!["gatos".to_string()],
+            steno_index: 0,
+            word_index: 0,
+            focused: AddField::Steno,
+            category: None,
+        }),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn plural_screen_shows_both_columns_and_both_fields() {
+    let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
+
+    assert!(screen.contains("[1]"), "screen = {screen:?}");
+    assert!(screen.contains("[2]"), "screen = {screen:?}");
+    assert!(screen.contains("KATS"), "screen = {screen:?}");
+    assert!(screen.contains("gatos"), "screen = {screen:?}");
+    assert!(screen.contains("esteno"), "screen = {screen:?}");
+    assert!(screen.contains("palavra"), "screen = {screen:?}");
+}
+
+#[test]
+fn plural_screen_labels_the_step() {
+    let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
+
+    assert!(screen.contains("pluraliza"), "screen = {screen:?}");
+}
+
+#[test]
+fn plural_screen_shows_the_conflict_warning() {
+    let mut model = plural_model();
+    model.conflicts = vec![stenust::domain::conflict::Conflict {
+        steno: "KATS".to_string(),
+        existing_translation: "gatas".to_string(),
+        new_translation: "gatos".to_string(),
+        line: 42,
+    }];
+
+    let screen = plural_screen_rows(&model, 80, 24).join("\n");
+
+    assert!(screen.contains("gatas"), "screen = {screen:?}");
+}
+
+#[test]
+fn plural_screen_does_not_promise_a_help_key() {
+    let screen = plural_screen_rows(&plural_model(), 80, 24).join("\n");
+
+    assert!(
+        !screen.contains("Ajuda"),
+        "help has no design yet, so the hint must not advertise it: {screen:?}"
+    );
+}
