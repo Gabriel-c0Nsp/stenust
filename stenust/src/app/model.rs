@@ -1,5 +1,6 @@
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::Conflict;
+use crate::domain::conjugation::ConjugationTable;
 use crate::domain::dictionary::Dictionary;
 use crate::domain::entry::{Entry, WordCategory};
 
@@ -69,4 +70,5 @@ pub struct Model {
     pub menu_selection: usize,
     pub conflicts: Vec<Conflict>,
     pub pending: Vec<Entry>,
+    pub conjugation: ConjugationTable,
 }

@@ -2,10 +2,49 @@ use color_eyre::Result;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
+use crate::domain::conjugation::{ConjugationError, ConjugationTable, FlexaoSlot};
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Config {
     #[serde(default)]
     pub dictionary: String,
+    #[serde(default)]
+    pub conjugacao: ConjugacaoConfig,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct ConjugacaoConfig {
+    #[serde(default)]
+    pub flexao: Vec<FlexaoConfig>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct FlexaoConfig {
+    #[serde(default = "default_true")]
+    pub habilitado: bool,
+    pub nome: String,
+    pub palavra: String,
+    pub esteno: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+pub fn resolve_conjugation_table(config: &Config) -> Result<ConjugationTable, ConjugationError> {
+    if config.conjugacao.flexao.is_empty() {
+        return Ok(ConjugationTable::default());
+    }
+    let slots = config
+        .conjugacao
+        .flexao
+        .iter()
+        .filter(|f| f.habilitado)
+        .map(|f| FlexaoSlot::new(&f.nome, &f.palavra, &f.esteno))
+        .collect();
+    let table = ConjugationTable { slots };
+    table.validate()?;
+    Ok(table)
 }
 
 impl Config {
