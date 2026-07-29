@@ -1,0 +1,57 @@
+use stenust::domain::steno::{add_asterisk, canonicalize_stroke};
+
+#[test]
+fn canonical_keeps_a_right_only_stroke() {
+    assert_eq!(canonicalize_stroke("-R"), "-R");
+}
+
+#[test]
+fn canonical_keeps_a_stroke_with_a_vowel() {
+    assert_eq!(canonicalize_stroke("SABG"), "SABG");
+}
+
+#[test]
+fn canonical_keeps_the_hyphen_when_no_vowel_or_asterisk() {
+    assert_eq!(canonicalize_stroke("ST-S"), "ST-S");
+}
+
+#[test]
+fn canonical_keeps_all_left_bank_before_the_vowel() {
+    assert_eq!(canonicalize_stroke("SFRU"), "SFRU");
+}
+
+#[test]
+fn canonical_keeps_an_asterisk_already_in_the_middle() {
+    assert_eq!(canonicalize_stroke("R*R"), "R*R");
+}
+
+#[test]
+fn canonicalization_is_idempotent() {
+    for s in ["-R", "SABG", "ST-S", "SFRU", "R*R"] {
+        assert_eq!(
+            canonicalize_stroke(s),
+            canonicalize_stroke(&canonicalize_stroke(s))
+        );
+    }
+}
+
+#[test]
+fn asterisk_on_a_right_only_stroke_drops_the_hyphen() {
+    assert_eq!(add_asterisk("-R"), "*R");
+}
+
+#[test]
+fn asterisk_on_a_stroke_with_a_vowel_sits_in_the_middle() {
+    assert_eq!(add_asterisk("SABG"), "SA*BG");
+}
+
+#[test]
+fn asterisk_replaces_the_hyphen_boundary() {
+    assert_eq!(add_asterisk("ST-S"), "ST*S");
+}
+
+#[test]
+fn asterisk_is_idempotent() {
+    assert_eq!(add_asterisk("*R"), "*R");
+    assert_eq!(add_asterisk(&add_asterisk("SABG")), "SA*BG");
+}
