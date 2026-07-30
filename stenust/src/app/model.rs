@@ -53,6 +53,8 @@ pub struct ConjugationState {
     pub steno: TextInput,
     pub translation: TextInput,
     pub focused: AddField,
+    pub raiz_word: String,
+    pub raiz_steno: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -69,6 +71,7 @@ pub enum AppFlow {
         selection: usize,
         category: Option<WordCategory>,
         scroll: usize,
+        verb_raiz: Option<(String, String)>,
     },
     ResolvingConflict,
     Searching(SearchState),

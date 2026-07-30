@@ -206,6 +206,7 @@ fn reviewing_model() -> Model {
             selection: 0,
             category: None,
             scroll: 0,
+            verb_raiz: None,
         },
         ..Model::default()
     }

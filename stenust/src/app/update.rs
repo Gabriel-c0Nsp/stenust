@@ -70,12 +70,14 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             } else if let AppFlow::ReviewingBatch {
                 selection,
                 category,
+                verb_raiz,
                 ..
             } = &model.flow
             {
                 let selection = *selection;
                 let category = category.clone();
-                effect = activate_review(&mut model, selection, category);
+                let verb_raiz = verb_raiz.clone();
+                effect = activate_review(&mut model, selection, category, verb_raiz);
             }
         }
         Message::StartAddEntry => model.flow = AppFlow::AddMenu { selection: 0 },
@@ -171,6 +173,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                             selection: 0,
                             category,
                             scroll: 0,
+                            verb_raiz: None,
                         };
                     }
                     None => {}
@@ -185,6 +188,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     selection: 0,
                     category,
                     scroll: 0,
+                    verb_raiz: None,
                 };
             }
         }
@@ -309,6 +313,7 @@ fn activate_review(
     model: &mut Model,
     selection: usize,
     category: Option<WordCategory>,
+    verb_raiz: Option<(String, String)>,
 ) -> Option<Effect> {
     match selection {
         0 => {
@@ -320,32 +325,34 @@ fn activate_review(
         }
         1 => {
             if category == Some(WordCategory::Verb) {
-                if let Some(base) = model.pending.first().cloned() {
-                    model.pending.clear();
-                    let flexoes = conjugate(&model.conjugation, &base.translation, &base.steno);
-                    if let Some(first) = flexoes.first().cloned() {
-                        model.flow = AppFlow::ConjugatingVerb(ConjugationState {
-                            steno: TextInput::new(first.steno),
-                            translation: TextInput::new(first.word),
-                            flexoes,
-                            index: 0,
-                            decided: Vec::new(),
-                            focused: AddField::default(),
-                        });
-                    } else {
-                        model.flow = AppFlow::AddingEntry(AddEntryState {
-                            steno: TextInput::new(base.steno),
-                            translation: TextInput::new(base.translation),
-                            category,
-                            ..Default::default()
-                        });
+                model.pending.clear();
+                model.flow = match verb_raiz {
+                    Some((word, steno)) => {
+                        let flexoes = conjugate(&model.conjugation, &word, &steno);
+                        match flexoes.first().cloned() {
+                            Some(first) => AppFlow::ConjugatingVerb(ConjugationState {
+                                steno: TextInput::new(first.steno),
+                                translation: TextInput::new(first.word),
+                                flexoes,
+                                index: 0,
+                                decided: Vec::new(),
+                                focused: AddField::default(),
+                                raiz_word: word,
+                                raiz_steno: steno,
+                            }),
+                            None => AppFlow::AddingEntry(AddEntryState {
+                                steno: TextInput::new(steno),
+                                translation: TextInput::new(word),
+                                category,
+                                ..Default::default()
+                            }),
+                        }
                     }
-                } else {
-                    model.flow = AppFlow::AddingEntry(AddEntryState {
+                    None => AppFlow::AddingEntry(AddEntryState {
                         category,
                         ..Default::default()
-                    });
-                }
+                    }),
+                };
                 recompute_conflicts(model);
                 return None;
             }
@@ -452,6 +459,8 @@ fn start_conjugation(model: &mut Model, raiz_steno: &str, raiz_word: &str) {
         index: 0,
         decided: Vec::new(),
         focused: AddField::default(),
+        raiz_word: raiz_word.to_string(),
+        raiz_steno: raiz_steno.to_string(),
     });
     recompute_conflicts(model);
 }
@@ -473,9 +482,12 @@ fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
     };
     model.conflicts.clear();
     if finished {
-        let decided = match &model.flow {
-            AppFlow::ConjugatingVerb(state) => state.decided.clone(),
-            _ => Vec::new(),
+        let (decided, raiz) = match &model.flow {
+            AppFlow::ConjugatingVerb(state) => (
+                state.decided.clone(),
+                Some((state.raiz_word.clone(), state.raiz_steno.clone())),
+            ),
+            _ => (Vec::new(), None),
         };
         for entry in decided.into_iter().flatten() {
             model.pending.push(entry);
@@ -484,6 +496,7 @@ fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
             selection: 0,
             category: Some(WordCategory::Verb),
             scroll: 0,
+            verb_raiz: raiz,
         };
     } else {
         recompute_conflicts(model);

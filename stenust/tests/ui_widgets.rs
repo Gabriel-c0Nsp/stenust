@@ -701,6 +701,7 @@ fn review_model(pending: Vec<stenust::domain::entry::Entry>) -> Model {
             selection: 0,
             category: None,
             scroll: 0,
+            verb_raiz: None,
         },
         ..Model::default()
     }
@@ -761,6 +762,7 @@ fn review_screen_marks_the_selected_action() {
         selection: 1,
         category: None,
         scroll: 0,
+        verb_raiz: None,
     };
 
     let rows = render_review_screen(&model, 70, 14);
@@ -805,6 +807,7 @@ fn review_batch_marks_overflow_for_a_large_batch() {
             selection: 0,
             category: None,
             scroll: 0,
+            verb_raiz: None,
         },
         ..Default::default()
     };
@@ -838,6 +841,7 @@ fn review_batch_shows_every_entry_when_the_batch_exactly_fits() {
             selection: 0,
             category: None,
             scroll: 0,
+            verb_raiz: None,
         },
         ..Default::default()
     };

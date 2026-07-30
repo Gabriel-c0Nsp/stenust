@@ -599,6 +599,7 @@ fn reviewing_model() -> Model {
             selection: 0,
             category: Some(WordCategory::Verb),
             scroll: 0,
+            verb_raiz: None,
         },
         ..Model::default()
     }
@@ -624,6 +625,7 @@ fn going_back_to_edit_returns_the_entry_to_the_fields() {
             selection: 0,
             category: Some(WordCategory::Noun),
             scroll: 0,
+            verb_raiz: None,
         },
         ..Model::default()
     };
@@ -683,6 +685,7 @@ fn review_menu_navigation_wraps_around() {
             selection: 2,
             category: Some(WordCategory::Verb),
             scroll: 0,
+            verb_raiz: None,
         }
     );
 
@@ -693,6 +696,7 @@ fn review_menu_navigation_wraps_around() {
             selection: 0,
             category: Some(WordCategory::Verb),
             scroll: 0,
+            verb_raiz: None,
         }
     );
 }
@@ -939,6 +943,7 @@ fn voltar_a_editar_with_only_the_base_staged_still_reopens_the_editor() {
             selection: 0,
             category: Some(WordCategory::Noun),
             scroll: 0,
+            verb_raiz: None,
         },
         ..Model::default()
     };
@@ -1097,6 +1102,7 @@ fn re_editing_a_verb_batch_rebuilds_the_esteira() {
             selection: 1,
             category: Some(WordCategory::Verb),
             scroll: 0,
+            verb_raiz: Some(("reclamo".to_string(), "-R".to_string())),
         },
         ..Default::default()
     };
@@ -1107,6 +1113,34 @@ fn re_editing_a_verb_batch_rebuilds_the_esteira() {
             assert_eq!(state.index, 0);
             assert!(state.decided.is_empty());
             assert_eq!(state.flexoes.len(), 2);
+            assert_eq!(state.raiz_word, "reclamo");
+            assert_eq!(state.raiz_steno, "-R");
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+    assert!(m2.pending.is_empty());
+}
+
+#[test]
+fn re_editing_a_verb_batch_after_skipping_presente_eu_rebuilds_from_the_original_raiz() {
+    let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::SkipConjugacao);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+
+    let m = apply(m, Message::MenuDown);
+    let (m2, effect) = update(m, Message::MenuActivate);
+
+    assert!(effect.is_none());
+    match m2.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(
+                state.flexoes[0].word, "reclamo",
+                "the rebuilt esteira must start from the original raiz, not the accepted preterito_eu"
+            );
+            assert_eq!(state.flexoes[0].steno, "-R");
+            assert_eq!(state.raiz_word, "reclamo");
+            assert_eq!(state.raiz_steno, "-R");
         }
         other => panic!("esperado ConjugatingVerb, veio {other:?}"),
     }
@@ -1124,6 +1158,7 @@ fn review_scroll_clamps_within_the_batch() {
             selection: 0,
             category: None,
             scroll: 0,
+            verb_raiz: None,
         },
         ..Default::default()
     };
@@ -1140,6 +1175,7 @@ fn review_scroll_clamps_within_the_batch() {
             selection: 0,
             category: None,
             scroll: 0,
+            verb_raiz: None,
         },
         ..Default::default()
     };
