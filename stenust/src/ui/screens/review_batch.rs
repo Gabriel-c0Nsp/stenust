@@ -15,8 +15,10 @@ const HINT: &str = "Salvar: <Enter>   Navegar: <setas>   Cancelar: <Esc>";
 const ELLIPSIS: &str = "...";
 
 pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
-    let selection = match model.flow {
-        AppFlow::ReviewingBatch { selection, .. } => selection,
+    let (selection, scroll) = match model.flow {
+        AppFlow::ReviewingBatch {
+            selection, scroll, ..
+        } => (selection, scroll),
         _ => return,
     };
 
@@ -45,9 +47,14 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         indent(header_area),
     );
 
+    let visible = list_area.height as usize;
+    let total = model.pending.len();
+    let start = scroll.min(total.saturating_sub(1));
     let lines: Vec<Line> = model
         .pending
         .iter()
+        .skip(start)
+        .take(visible.saturating_sub(1))
         .map(|entry| {
             Line::from(vec![
                 Span::styled(quote(&entry.steno), theme.selected),
@@ -56,6 +63,13 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
             ])
         })
         .collect();
+    let mut lines = lines;
+    if total > visible.saturating_sub(1) {
+        lines.push(Line::styled(
+            format!("... {total} entradas (PgUp/PgDn)"),
+            theme.description,
+        ));
+    }
     frame.render_widget(Paragraph::new(lines), indent(list_area));
 
     let items = menu_items();

@@ -700,6 +700,7 @@ fn review_model(pending: Vec<stenust::domain::entry::Entry>) -> Model {
         flow: AppFlow::ReviewingBatch {
             selection: 0,
             category: None,
+            scroll: 0,
         },
         ..Model::default()
     }
@@ -759,6 +760,7 @@ fn review_screen_marks_the_selected_action() {
     model.flow = AppFlow::ReviewingBatch {
         selection: 1,
         category: None,
+        scroll: 0,
     };
 
     let rows = render_review_screen(&model, 70, 14);
@@ -788,6 +790,39 @@ fn review_screen_has_no_title_banner() {
     let screen = render_review_screen(&model, 70, 14).join("\n");
 
     assert!(!screen.contains("███████╗"), "screen = {screen:?}");
+}
+
+#[test]
+fn review_batch_marks_overflow_for_a_large_batch() {
+    use stenust::domain::entry::Entry;
+    use stenust::ui::screens::review_batch;
+    let pending: Vec<Entry> = (0..20)
+        .map(|i| Entry::new(format!("-R{i}"), format!("p{i}")))
+        .collect();
+    let model = Model {
+        pending,
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+            scroll: 0,
+        },
+        ..Default::default()
+    };
+    let mut terminal = Terminal::new(TestBackend::new(80, 15)).unwrap();
+    terminal
+        .draw(|f| review_batch::render(&model, &Theme::default(), f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    let mut text = String::new();
+    for y in 0..15 {
+        for x in 0..80 {
+            text.push_str(buf.cell((x, y)).unwrap().symbol());
+        }
+    }
+    assert!(
+        text.contains("entradas (PgUp/PgDn)"),
+        "faltou o indicador de overflow:\n{text}"
+    );
 }
 
 #[test]

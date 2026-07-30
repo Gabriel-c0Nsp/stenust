@@ -70,6 +70,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             } else if let AppFlow::ReviewingBatch {
                 selection,
                 category,
+                ..
             } = &model.flow
             {
                 let selection = *selection;
@@ -169,6 +170,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                         model.flow = AppFlow::ReviewingBatch {
                             selection: 0,
                             category,
+                            scroll: 0,
                         };
                     }
                     None => {}
@@ -182,6 +184,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 model.flow = AppFlow::ReviewingBatch {
                     selection: 0,
                     category,
+                    scroll: 0,
                 };
             }
         }
@@ -422,9 +425,16 @@ fn recompute_search(model: &mut Model, reset_scroll: bool) {
 }
 
 fn scroll_by(model: &mut Model, delta: isize) {
-    if let AppFlow::Searching(state) = &mut model.flow {
-        let last = state.results.len().saturating_sub(1) as isize;
-        state.scroll = (state.scroll as isize + delta).clamp(0, last) as usize;
+    let pending_last = model.pending.len().saturating_sub(1) as isize;
+    match &mut model.flow {
+        AppFlow::Searching(state) => {
+            let last = state.results.len().saturating_sub(1) as isize;
+            state.scroll = (state.scroll as isize + delta).clamp(0, last) as usize;
+        }
+        AppFlow::ReviewingBatch { scroll, .. } => {
+            *scroll = (*scroll as isize + delta).clamp(0, pending_last) as usize;
+        }
+        _ => {}
     }
 }
 
@@ -473,6 +483,7 @@ fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
         model.flow = AppFlow::ReviewingBatch {
             selection: 0,
             category: Some(WordCategory::Verb),
+            scroll: 0,
         };
     } else {
         recompute_conflicts(model);

@@ -68,6 +68,7 @@ pub enum AppFlow {
     ReviewingBatch {
         selection: usize,
         category: Option<WordCategory>,
+        scroll: usize,
     },
     ResolvingConflict,
     Searching(SearchState),

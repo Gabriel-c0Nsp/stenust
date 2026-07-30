@@ -1,8 +1,6 @@
 use stenust::app::effect::Effect;
 use stenust::app::message::Message;
-use stenust::app::model::{
-    AddEntryState, AddField, AppFlow, ConjugationState, Model, RunningState,
-};
+use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
 use stenust::app::text_input::{EditOp, TextInput};
 use stenust::app::update::update;
 use stenust::domain::conjugation::{ConjugationTable, FlexaoSlot};
@@ -600,6 +598,7 @@ fn reviewing_model() -> Model {
         flow: AppFlow::ReviewingBatch {
             selection: 0,
             category: Some(WordCategory::Verb),
+            scroll: 0,
         },
         ..Model::default()
     }
@@ -624,6 +623,7 @@ fn going_back_to_edit_returns_the_entry_to_the_fields() {
         flow: AppFlow::ReviewingBatch {
             selection: 0,
             category: Some(WordCategory::Noun),
+            scroll: 0,
         },
         ..Model::default()
     };
@@ -682,6 +682,7 @@ fn review_menu_navigation_wraps_around() {
         AppFlow::ReviewingBatch {
             selection: 2,
             category: Some(WordCategory::Verb),
+            scroll: 0,
         }
     );
 
@@ -691,6 +692,7 @@ fn review_menu_navigation_wraps_around() {
         AppFlow::ReviewingBatch {
             selection: 0,
             category: Some(WordCategory::Verb),
+            scroll: 0,
         }
     );
 }
@@ -936,6 +938,7 @@ fn voltar_a_editar_with_only_the_base_staged_still_reopens_the_editor() {
         flow: AppFlow::ReviewingBatch {
             selection: 0,
             category: Some(WordCategory::Noun),
+            scroll: 0,
         },
         ..Model::default()
     };
@@ -1093,6 +1096,7 @@ fn re_editing_a_verb_batch_rebuilds_the_esteira() {
         flow: AppFlow::ReviewingBatch {
             selection: 1,
             category: Some(WordCategory::Verb),
+            scroll: 0,
         },
         ..Default::default()
     };
@@ -1107,4 +1111,41 @@ fn re_editing_a_verb_batch_rebuilds_the_esteira() {
         other => panic!("esperado ConjugatingVerb, veio {other:?}"),
     }
     assert!(m2.pending.is_empty());
+}
+
+#[test]
+fn review_scroll_clamps_within_the_batch() {
+    let pending: Vec<Entry> = (0..12)
+        .map(|i| Entry::new(format!("-R{i}"), format!("p{i}")))
+        .collect();
+    let model = Model {
+        pending,
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+            scroll: 0,
+        },
+        ..Default::default()
+    };
+    let (up, _) = update(model, Message::ScrollPageUp);
+    match up.flow {
+        AppFlow::ReviewingBatch { scroll, .. } => assert_eq!(scroll, 0),
+        other => panic!("{other:?}"),
+    }
+    let model2 = Model {
+        pending: (0..12)
+            .map(|i| Entry::new(format!("-R{i}"), format!("p{i}")))
+            .collect(),
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+            scroll: 0,
+        },
+        ..Default::default()
+    };
+    let (down, _) = update(model2, Message::ScrollPageDown);
+    match down.flow {
+        AppFlow::ReviewingBatch { scroll, .. } => assert_eq!(scroll, 10),
+        other => panic!("{other:?}"),
+    }
 }

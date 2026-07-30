@@ -81,6 +81,8 @@ fn map_review_key(key: KeyEvent) -> Option<Message> {
         KeyCode::Up | KeyCode::Char('k') => Some(Message::MenuUp),
         KeyCode::Down | KeyCode::Char('j') => Some(Message::MenuDown),
         KeyCode::Enter => Some(Message::MenuActivate),
+        KeyCode::PageUp => Some(Message::ScrollPageUp),
+        KeyCode::PageDown => Some(Message::ScrollPageDown),
         _ => None,
     }
 }
