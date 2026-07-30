@@ -1,6 +1,6 @@
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::Conflict;
-use crate::domain::conjugation::ConjugationTable;
+use crate::domain::conjugation::{ConjugationTable, Flexao};
 use crate::domain::dictionary::Dictionary;
 use crate::domain::entry::{Entry, WordCategory};
 
@@ -46,6 +46,16 @@ pub struct SearchState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ConjugationState {
+    pub flexoes: Vec<Flexao>,
+    pub index: usize,
+    pub decided: Vec<Option<Entry>>,
+    pub steno: TextInput,
+    pub translation: TextInput,
+    pub focused: AddField,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum AppFlow {
     #[default]
     Browsing,
@@ -54,6 +64,7 @@ pub enum AppFlow {
     },
     AddingEntry(AddEntryState),
     SuggestingPlural(PluralState),
+    ConjugatingVerb(ConjugationState),
     ReviewingBatch {
         selection: usize,
         category: Option<WordCategory>,

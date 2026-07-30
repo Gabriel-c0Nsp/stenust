@@ -341,3 +341,39 @@ fn esc_aborts_the_plural_step() {
 
     assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
 }
+
+#[test]
+fn conjugation_keys_map_to_esteira_messages() {
+    use stenust::app::model::ConjugationState;
+    let model = Model {
+        flow: AppFlow::ConjugatingVerb(ConjugationState::default()),
+        ..Default::default()
+    };
+    assert_eq!(
+        map_key(&model, key(KeyCode::Enter)),
+        Some(Message::AdvanceConjugacao)
+    );
+    assert_eq!(
+        map_key(
+            &model,
+            KeyEvent::new(KeyCode::Right, crossterm::event::KeyModifiers::CONTROL)
+        ),
+        Some(Message::SkipConjugacao)
+    );
+    assert_eq!(
+        map_key(
+            &model,
+            KeyEvent::new(KeyCode::Left, crossterm::event::KeyModifiers::CONTROL)
+        ),
+        Some(Message::PreviousConjugacao)
+    );
+    assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Tab)),
+        Some(Message::ToggleField)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('a'))),
+        Some(Message::EditInput(EditOp::Insert('a')))
+    );
+}

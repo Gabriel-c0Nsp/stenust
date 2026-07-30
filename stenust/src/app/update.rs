@@ -1,10 +1,12 @@
 use crate::app::effect::Effect;
 use crate::app::message::Message;
 use crate::app::model::{
-    AddEntryState, AddField, AppFlow, Model, PluralState, RunningState, SearchState,
+    AddEntryState, AddField, AppFlow, ConjugationState, Model, PluralState, RunningState,
+    SearchState,
 };
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::{detect_conflict, detect_conflict_in};
+use crate::domain::conjugation::conjugate;
 use crate::domain::entry::{Entry, WordCategory};
 use crate::domain::pluralize::{pluralize_steno, pluralize_word};
 use crate::domain::search::search;
@@ -111,6 +113,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     AddField::Steno => state.steno.apply(op),
                     AddField::Translation => state.translation.apply(op),
                 },
+                AppFlow::ConjugatingVerb(state) => match state.focused {
+                    AddField::Steno => state.steno.apply(op),
+                    AddField::Translation => state.translation.apply(op),
+                },
                 AppFlow::Searching(state) => state.query.apply(op),
                 _ => {}
             }
@@ -129,6 +135,12 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 }
             }
             AppFlow::SuggestingPlural(state) => {
+                state.focused = match state.focused {
+                    AddField::Steno => AddField::Translation,
+                    AddField::Translation => AddField::Steno,
+                }
+            }
+            AppFlow::ConjugatingVerb(state) => {
                 state.focused = match state.focused {
                     AddField::Steno => AddField::Translation,
                     AddField::Translation => AddField::Steno,
@@ -190,6 +202,43 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 recompute_conflicts(&mut model);
             }
         }
+        Message::AdvanceConjugacao => {
+            let resolved = if let AppFlow::ConjugatingVerb(state) = &model.flow {
+                let steno = state.steno.value().to_string();
+                let translation = state.translation.value().to_string();
+                let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
+                let haystack: Vec<Entry> = state.decided.iter().flatten().cloned().collect();
+                let clash = detect_conflict_in(&model.dictionary, &haystack, &steno, &translation);
+                Some((clash, incomplete, steno, translation))
+            } else {
+                None
+            };
+            if let Some((clash, incomplete, steno, translation)) = resolved {
+                match clash {
+                    Some(conflict) => model.conflicts = vec![conflict],
+                    None if incomplete => {}
+                    None => advance_conjugation(&mut model, Some(Entry::new(steno, translation))),
+                }
+            }
+        }
+        Message::SkipConjugacao => {
+            if matches!(model.flow, AppFlow::ConjugatingVerb(_)) {
+                advance_conjugation(&mut model, None);
+            }
+        }
+        Message::PreviousConjugacao => {
+            if let AppFlow::ConjugatingVerb(state) = &mut model.flow
+                && state.index > 0
+            {
+                state.index -= 1;
+                state.decided.pop();
+                let flexao = &state.flexoes[state.index];
+                state.steno = TextInput::new(flexao.steno.clone());
+                state.translation = TextInput::new(flexao.word.clone());
+            }
+            model.conflicts.clear();
+            recompute_conflicts(&mut model);
+        }
         Message::NextSuggestion => move_suggestion(&mut model, 1),
         Message::PreviousSuggestion => move_suggestion(&mut model, -1),
         Message::ConfirmEntry => {
@@ -209,23 +258,17 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                         Some(conflict) => model.conflicts = vec![conflict],
                         None => {
                             model.conflicts.clear();
-                            model
-                                .pending
-                                .push(Entry::new(steno.clone(), translation.clone()));
-                            let is_verb = category == Some(WordCategory::Verb);
-                            model.flow = if is_verb {
-                                AppFlow::ReviewingBatch {
-                                    selection: 0,
-                                    category,
-                                }
+                            if category == Some(WordCategory::Verb) {
+                                start_conjugation(&mut model, &steno, &translation);
                             } else {
-                                AppFlow::SuggestingPlural(plural_state(
+                                model
+                                    .pending
+                                    .push(Entry::new(steno.clone(), translation.clone()));
+                                model.flow = AppFlow::SuggestingPlural(plural_state(
                                     &steno,
                                     &translation,
                                     category,
-                                ))
-                            };
-                            if !is_verb {
+                                ));
                                 recompute_conflicts(&mut model);
                             }
                         }
@@ -241,14 +284,17 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             model.conflicts.clear();
             if matches!(
                 model.flow,
-                AppFlow::ReviewingBatch { .. } | AppFlow::SuggestingPlural(_)
+                AppFlow::ReviewingBatch { .. }
+                    | AppFlow::SuggestingPlural(_)
+                    | AppFlow::ConjugatingVerb(_)
             ) {
                 model.pending.clear();
             }
             model.flow = match model.flow {
                 AppFlow::AddingEntry(_)
                 | AppFlow::ReviewingBatch { .. }
-                | AppFlow::SuggestingPlural(_) => AppFlow::AddMenu { selection: 0 },
+                | AppFlow::SuggestingPlural(_)
+                | AppFlow::ConjugatingVerb(_) => AppFlow::AddMenu { selection: 0 },
                 _ => AppFlow::Browsing,
             };
         }
@@ -270,6 +316,36 @@ fn activate_review(
             Some(Effect::SaveDictionary)
         }
         1 => {
+            if category == Some(WordCategory::Verb) {
+                if let Some(base) = model.pending.first().cloned() {
+                    model.pending.clear();
+                    let flexoes = conjugate(&model.conjugation, &base.translation, &base.steno);
+                    if let Some(first) = flexoes.first().cloned() {
+                        model.flow = AppFlow::ConjugatingVerb(ConjugationState {
+                            steno: TextInput::new(first.steno),
+                            translation: TextInput::new(first.word),
+                            flexoes,
+                            index: 0,
+                            decided: Vec::new(),
+                            focused: AddField::default(),
+                        });
+                    } else {
+                        model.flow = AppFlow::AddingEntry(AddEntryState {
+                            steno: TextInput::new(base.steno),
+                            translation: TextInput::new(base.translation),
+                            category,
+                            ..Default::default()
+                        });
+                    }
+                } else {
+                    model.flow = AppFlow::AddingEntry(AddEntryState {
+                        category,
+                        ..Default::default()
+                    });
+                }
+                recompute_conflicts(model);
+                return None;
+            }
             let staged = model.pending.pop();
             model.flow = match staged {
                 None => AppFlow::AddingEntry(AddEntryState {
@@ -306,27 +382,30 @@ fn activate_review(
 }
 
 fn recompute_conflicts(model: &mut Model) {
-    let candidate = match &model.flow {
-        AppFlow::AddingEntry(state) => Some((
-            state.steno.value().to_string(),
-            state.translation.value().to_string(),
-            false,
-        )),
-        AppFlow::SuggestingPlural(state) => Some((
-            state.steno.value().to_string(),
-            state.translation.value().to_string(),
-            true,
-        )),
+    let found = match &model.flow {
+        AppFlow::AddingEntry(state) => detect_conflict(
+            &model.dictionary,
+            state.steno.value(),
+            state.translation.value(),
+        ),
+        AppFlow::SuggestingPlural(state) => detect_conflict_in(
+            &model.dictionary,
+            &model.pending,
+            state.steno.value(),
+            state.translation.value(),
+        ),
+        AppFlow::ConjugatingVerb(state) => {
+            let haystack: Vec<Entry> = state.decided.iter().flatten().cloned().collect();
+            detect_conflict_in(
+                &model.dictionary,
+                &haystack,
+                state.steno.value(),
+                state.translation.value(),
+            )
+        }
         _ => return,
     };
-    if let Some((steno, translation, against_batch)) = candidate {
-        let found = if against_batch {
-            detect_conflict_in(&model.dictionary, &model.pending, &steno, &translation)
-        } else {
-            detect_conflict(&model.dictionary, &steno, &translation)
-        };
-        model.conflicts = found.into_iter().collect();
-    }
+    model.conflicts = found.into_iter().collect();
 }
 
 fn recompute_search(model: &mut Model, reset_scroll: bool) {
@@ -346,6 +425,57 @@ fn scroll_by(model: &mut Model, delta: isize) {
     if let AppFlow::Searching(state) = &mut model.flow {
         let last = state.results.len().saturating_sub(1) as isize;
         state.scroll = (state.scroll as isize + delta).clamp(0, last) as usize;
+    }
+}
+
+fn start_conjugation(model: &mut Model, raiz_steno: &str, raiz_word: &str) {
+    let flexoes = conjugate(&model.conjugation, raiz_word, raiz_steno);
+    if flexoes.is_empty() {
+        model.flow = AppFlow::AddMenu { selection: 0 };
+        return;
+    }
+    let first = flexoes[0].clone();
+    model.flow = AppFlow::ConjugatingVerb(ConjugationState {
+        steno: TextInput::new(first.steno),
+        translation: TextInput::new(first.word),
+        flexoes,
+        index: 0,
+        decided: Vec::new(),
+        focused: AddField::default(),
+    });
+    recompute_conflicts(model);
+}
+
+fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
+    let finished = if let AppFlow::ConjugatingVerb(state) = &mut model.flow {
+        state.decided.push(decision);
+        state.index += 1;
+        if state.index >= state.flexoes.len() {
+            true
+        } else {
+            let flexao = &state.flexoes[state.index];
+            state.steno = TextInput::new(flexao.steno.clone());
+            state.translation = TextInput::new(flexao.word.clone());
+            false
+        }
+    } else {
+        return;
+    };
+    model.conflicts.clear();
+    if finished {
+        let decided = match &model.flow {
+            AppFlow::ConjugatingVerb(state) => state.decided.clone(),
+            _ => Vec::new(),
+        };
+        for entry in decided.into_iter().flatten() {
+            model.pending.push(entry);
+        }
+        model.flow = AppFlow::ReviewingBatch {
+            selection: 0,
+            category: Some(WordCategory::Verb),
+        };
+    } else {
+        recompute_conflicts(model);
     }
 }
 
