@@ -49,12 +49,18 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
 
     let visible = list_area.height as usize;
     let total = model.pending.len();
+    let overflow = total > visible;
+    let capacity = if overflow {
+        visible.saturating_sub(1)
+    } else {
+        visible
+    };
     let start = scroll.min(total.saturating_sub(1));
-    let lines: Vec<Line> = model
+    let mut lines: Vec<Line> = model
         .pending
         .iter()
         .skip(start)
-        .take(visible.saturating_sub(1))
+        .take(capacity)
         .map(|entry| {
             Line::from(vec![
                 Span::styled(quote(&entry.steno), theme.selected),
@@ -63,8 +69,7 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
             ])
         })
         .collect();
-    let mut lines = lines;
-    if total > visible.saturating_sub(1) {
+    if overflow {
         lines.push(Line::styled(
             format!("... {total} entradas (PgUp/PgDn)"),
             theme.description,

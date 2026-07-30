@@ -1148,4 +1148,11 @@ fn review_scroll_clamps_within_the_batch() {
         AppFlow::ReviewingBatch { scroll, .. } => assert_eq!(scroll, 10),
         other => panic!("{other:?}"),
     }
+    let (down_again, _) = update(down, Message::ScrollPageDown);
+    match down_again.flow {
+        AppFlow::ReviewingBatch { scroll, .. } => {
+            assert_eq!(scroll, 11, "must clamp at pending.len() - 1")
+        }
+        other => panic!("{other:?}"),
+    }
 }

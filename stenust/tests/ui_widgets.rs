@@ -826,6 +826,45 @@ fn review_batch_marks_overflow_for_a_large_batch() {
 }
 
 #[test]
+fn review_batch_shows_every_entry_when_the_batch_exactly_fits() {
+    use stenust::domain::entry::Entry;
+    use stenust::ui::screens::review_batch;
+    let pending: Vec<Entry> = (0..4)
+        .map(|i| Entry::new(format!("-R{i}"), format!("p{i}")))
+        .collect();
+    let model = Model {
+        pending,
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+            scroll: 0,
+        },
+        ..Default::default()
+    };
+    let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
+    terminal
+        .draw(|f| review_batch::render(&model, &Theme::default(), f))
+        .unwrap();
+    let buf = terminal.backend().buffer();
+    let mut text = String::new();
+    for y in 0..12 {
+        for x in 0..80 {
+            text.push_str(buf.cell((x, y)).unwrap().symbol());
+        }
+    }
+    for i in 0..4 {
+        assert!(
+            text.contains(&format!("\"-R{i}\": \"p{i}\"")),
+            "faltou a entrada {i}:\n{text}"
+        );
+    }
+    assert!(
+        !text.contains("entradas (PgUp/PgDn)"),
+        "indicador espurio quando o lote cabe exatamente:\n{text}"
+    );
+}
+
+#[test]
 fn review_menu_item_count_matches_reducer_menu_length() {
     assert_eq!(
         stenust::ui::screens::review_batch::menu_items().len(),
