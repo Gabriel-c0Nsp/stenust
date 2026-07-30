@@ -9,7 +9,8 @@ use stenust::app::input::map_key;
 use stenust::app::message::Message;
 use stenust::app::model::{Model, RunningState};
 use stenust::app::update::update;
-use stenust::config::{Config, resolve_dictionary_path};
+use stenust::config::{Config, resolve_conjugation_table, resolve_dictionary_path};
+use stenust::domain::conjugation::ConjugationError;
 use stenust::domain::dictionary::Dictionary;
 use stenust::ui::view::view;
 
@@ -28,8 +29,17 @@ fn main() -> Result<()> {
         std::process::exit(1);
     };
 
+    let conjugation = match resolve_conjugation_table(&config) {
+        Ok(table) => table,
+        Err(error) => {
+            eprintln!("{}", conjugation_config_error_message(&error));
+            std::process::exit(1);
+        }
+    };
+
     let model = Model {
         dictionary: Dictionary::open(&path)?,
+        conjugation,
         ..Default::default()
     };
 
@@ -63,6 +73,18 @@ fn missing_dictionary_message() -> String {
          \x20 ou defina em {config_path}:\n\
          \x20     dictionary = \"/caminho/dicionario.json\""
     )
+}
+
+fn conjugation_config_error_message(error: &ConjugationError) -> String {
+    let detail = match error {
+        ConjugationError::DuplicateSlot(name) => {
+            format!("a flexão \"{name}\" aparece mais de uma vez")
+        }
+        ConjugationError::MissingRoot(name) => {
+            format!("a flexão \"{name}\" tem um template sem {{raiz}}")
+        }
+    };
+    format!("stenust: configuração de conjugação inválida: {detail}")
 }
 
 fn run(terminal: &mut DefaultTerminal, mut model: Model) -> Result<()> {

@@ -1,8 +1,9 @@
 use stenust::app::effect::Effect;
 use stenust::app::message::Message;
-use stenust::app::model::{AddEntryState, AppFlow, Model, RunningState};
+use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
 use stenust::app::text_input::{EditOp, TextInput};
 use stenust::app::update::update;
+use stenust::domain::conjugation::{ConjugationTable, FlexaoSlot};
 use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::{Entry, WordCategory};
 
@@ -270,7 +271,7 @@ fn confirm_entry_blocks_and_keeps_editing_when_conflicting() {
 }
 
 #[test]
-fn confirm_entry_without_conflict_opens_the_review_screen() {
+fn confirm_entry_without_conflict_starts_the_conjugation_esteira_for_a_verb() {
     let start = Model {
         flow: AppFlow::AddingEntry(AddEntryState {
             steno: TextInput::new("KAT"),
@@ -283,13 +284,15 @@ fn confirm_entry_without_conflict_opens_the_review_screen() {
 
     let model = apply(start, Message::ConfirmEntry);
 
-    assert_eq!(
-        model.flow,
-        AppFlow::ReviewingBatch {
-            selection: 0,
-            category: Some(WordCategory::Verb),
+    match model.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert!(!state.flexoes.is_empty());
+            assert_eq!(state.index, 0);
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
         }
-    );
+        other => panic!("expected ConjugatingVerb, got {other:?}"),
+    }
 }
 
 #[test]
@@ -590,16 +593,16 @@ fn cancel_leaves_search_without_quitting_the_app() {
 }
 
 fn reviewing_model() -> Model {
-    let start = Model {
-        flow: AppFlow::AddingEntry(AddEntryState {
-            steno: TextInput::new("KAT"),
-            translation: TextInput::new("gato"),
+    Model {
+        pending: vec![Entry::new("KAT", "gato")],
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
             category: Some(WordCategory::Verb),
-            ..Default::default()
-        }),
+            scroll: 0,
+            verb_raiz: None,
+        },
         ..Model::default()
-    };
-    apply(start, Message::ConfirmEntry)
+    }
 }
 
 #[test]
@@ -616,7 +619,16 @@ fn saving_writes_the_whole_batch_and_requests_a_save() {
 
 #[test]
 fn going_back_to_edit_returns_the_entry_to_the_fields() {
-    let model = reviewing_model();
+    let model = Model {
+        pending: vec![Entry::new("KAT", "gato")],
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: Some(WordCategory::Noun),
+            scroll: 0,
+            verb_raiz: None,
+        },
+        ..Model::default()
+    };
     let model = apply(model, Message::MenuDown);
 
     let (model, effect) = update(model, Message::MenuActivate);
@@ -630,7 +642,7 @@ fn going_back_to_edit_returns_the_entry_to_the_fields() {
         AppFlow::AddingEntry(state) => {
             assert_eq!(state.steno.value(), "KAT");
             assert_eq!(state.translation.value(), "gato");
-            assert_eq!(state.category, Some(WordCategory::Verb));
+            assert_eq!(state.category, Some(WordCategory::Noun));
         }
         other => panic!("expected AddingEntry, got {other:?}"),
     }
@@ -672,6 +684,8 @@ fn review_menu_navigation_wraps_around() {
         AppFlow::ReviewingBatch {
             selection: 2,
             category: Some(WordCategory::Verb),
+            scroll: 0,
+            verb_raiz: None,
         }
     );
 
@@ -681,6 +695,8 @@ fn review_menu_navigation_wraps_around() {
         AppFlow::ReviewingBatch {
             selection: 0,
             category: Some(WordCategory::Verb),
+            scroll: 0,
+            verb_raiz: None,
         }
     );
 }
@@ -715,24 +731,6 @@ fn confirming_a_noun_opens_the_plural_step_with_candidates() {
     assert_eq!(state.steno.value(), "KATS");
     assert_eq!(state.translation.value(), "gatos");
     assert_eq!(model.pending.len(), 1, "the base entry is already staged");
-}
-
-#[test]
-fn confirming_a_verb_goes_straight_to_the_review() {
-    let start = Model {
-        flow: AppFlow::AddingEntry(AddEntryState {
-            steno: TextInput::new("SKREW"),
-            translation: TextInput::new("escrevo"),
-            category: Some(WordCategory::Verb),
-            ..Default::default()
-        }),
-        ..Model::default()
-    };
-
-    let model = apply(start, Message::ConfirmEntry);
-
-    assert!(matches!(model.flow, AppFlow::ReviewingBatch { .. }));
-    assert_eq!(model.pending.len(), 1);
 }
 
 #[test]
@@ -939,7 +937,16 @@ fn voltar_a_editar_rebuilds_candidates_from_the_base_word_not_the_plural() {
 
 #[test]
 fn voltar_a_editar_with_only_the_base_staged_still_reopens_the_editor() {
-    let model = reviewing_model();
+    let model = Model {
+        pending: vec![Entry::new("KAT", "gato")],
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: Some(WordCategory::Noun),
+            scroll: 0,
+            verb_raiz: None,
+        },
+        ..Model::default()
+    };
 
     let model = apply(model, Message::MenuDown);
     let model = apply(model, Message::MenuActivate);
@@ -948,7 +955,7 @@ fn voltar_a_editar_with_only_the_base_staged_still_reopens_the_editor() {
         AppFlow::AddingEntry(state) => {
             assert_eq!(state.steno.value(), "KAT");
             assert_eq!(state.translation.value(), "gato");
-            assert_eq!(state.category, Some(WordCategory::Verb));
+            assert_eq!(state.category, Some(WordCategory::Noun));
         }
         other => panic!("single-entry batches must keep reopening AddingEntry, got {other:?}"),
     }
@@ -980,4 +987,208 @@ fn confirming_a_noun_detects_conflicts_in_the_suggested_plural_on_arrival() {
         !model.conflicts.is_empty(),
         "the suggested plural KATS/gatos must show a conflict warning on arrival, before the user touches a key"
     );
+}
+
+fn verb_model(table: ConjugationTable) -> Model {
+    Model {
+        conjugation: table,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("-R"),
+            translation: TextInput::new("reclamo"),
+            category: Some(WordCategory::Verb),
+            focused: AddField::Steno,
+        }),
+        ..Default::default()
+    }
+}
+
+fn two_slot_table() -> ConjugationTable {
+    ConjugationTable {
+        slots: vec![
+            FlexaoSlot::new("presente_eu", "{raiz}", "{raiz}"),
+            FlexaoSlot::new("preterito_eu", "{^raiz}ei", "{raiz}/*EU"),
+        ],
+    }
+}
+
+#[test]
+fn confirming_a_verb_starts_the_conjugation_esteira() {
+    let (model, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    match model.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(state.flexoes.len(), 2);
+            assert_eq!(state.index, 0);
+            assert_eq!(state.steno.value(), "-R");
+            assert_eq!(state.translation.value(), "reclamo");
+            assert!(model.pending.is_empty());
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+}
+
+#[test]
+fn accepting_each_flexao_fills_the_batch_and_reaches_review() {
+    let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(
+        m.pending,
+        vec![
+            Entry::new("-R", "reclamo"),
+            Entry::new("-R/*EU", "reclamei")
+        ]
+    );
+}
+
+#[test]
+fn skipping_a_flexao_leaves_it_out_of_the_batch() {
+    let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::SkipConjugacao);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(m.pending, vec![Entry::new("-R/*EU", "reclamei")]);
+}
+
+#[test]
+fn going_back_pops_the_last_decision() {
+    let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::PreviousConjugacao);
+    match m.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(state.index, 0);
+            assert!(state.decided.is_empty());
+            assert_eq!(state.steno.value(), "-R");
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+}
+
+#[test]
+fn a_sibling_conflict_blocks_accepting() {
+    let table = ConjugationTable {
+        slots: vec![
+            FlexaoSlot::new("a", "{raiz}", "{raiz}"),
+            FlexaoSlot::new("b", "{^raiz}x", "{raiz}"),
+        ],
+    };
+    let (m, _) = update(verb_model(table), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    assert!(!m.conflicts.is_empty());
+    assert!(matches!(m.flow, AppFlow::ConjugatingVerb(_)));
+    assert_eq!(m.pending.len(), 0);
+}
+
+#[test]
+fn aborting_the_esteira_clears_the_batch_and_returns_to_add_menu() {
+    let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::Cancel);
+    assert!(matches!(m.flow, AppFlow::AddMenu { .. }));
+    assert!(m.pending.is_empty());
+}
+
+#[test]
+fn re_editing_a_verb_batch_rebuilds_the_esteira() {
+    let m = Model {
+        conjugation: two_slot_table(),
+        pending: vec![
+            Entry::new("-R", "reclamo"),
+            Entry::new("-R/*EU", "reclamei"),
+        ],
+        flow: AppFlow::ReviewingBatch {
+            selection: 1,
+            category: Some(WordCategory::Verb),
+            scroll: 0,
+            verb_raiz: Some(("reclamo".to_string(), "-R".to_string())),
+        },
+        ..Default::default()
+    };
+    let (m2, effect) = update(m, Message::MenuActivate);
+    assert!(effect.is_none());
+    match m2.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(state.index, 0);
+            assert!(state.decided.is_empty());
+            assert_eq!(state.flexoes.len(), 2);
+            assert_eq!(state.raiz_word, "reclamo");
+            assert_eq!(state.raiz_steno, "-R");
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+    assert!(m2.pending.is_empty());
+}
+
+#[test]
+fn re_editing_a_verb_batch_after_skipping_presente_eu_rebuilds_from_the_original_raiz() {
+    let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::SkipConjugacao);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+
+    let m = apply(m, Message::MenuDown);
+    let (m2, effect) = update(m, Message::MenuActivate);
+
+    assert!(effect.is_none());
+    match m2.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(
+                state.flexoes[0].word, "reclamo",
+                "the rebuilt esteira must start from the original raiz, not the accepted preterito_eu"
+            );
+            assert_eq!(state.flexoes[0].steno, "-R");
+            assert_eq!(state.raiz_word, "reclamo");
+            assert_eq!(state.raiz_steno, "-R");
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+    assert!(m2.pending.is_empty());
+}
+
+#[test]
+fn review_scroll_clamps_within_the_batch() {
+    let pending: Vec<Entry> = (0..12)
+        .map(|i| Entry::new(format!("-R{i}"), format!("p{i}")))
+        .collect();
+    let model = Model {
+        pending,
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+            scroll: 0,
+            verb_raiz: None,
+        },
+        ..Default::default()
+    };
+    let (up, _) = update(model, Message::ScrollPageUp);
+    match up.flow {
+        AppFlow::ReviewingBatch { scroll, .. } => assert_eq!(scroll, 0),
+        other => panic!("{other:?}"),
+    }
+    let model2 = Model {
+        pending: (0..12)
+            .map(|i| Entry::new(format!("-R{i}"), format!("p{i}")))
+            .collect(),
+        flow: AppFlow::ReviewingBatch {
+            selection: 0,
+            category: None,
+            scroll: 0,
+            verb_raiz: None,
+        },
+        ..Default::default()
+    };
+    let (down, _) = update(model2, Message::ScrollPageDown);
+    match down.flow {
+        AppFlow::ReviewingBatch { scroll, .. } => assert_eq!(scroll, 10),
+        other => panic!("{other:?}"),
+    }
+    let (down_again, _) = update(down, Message::ScrollPageDown);
+    match down_again.flow {
+        AppFlow::ReviewingBatch { scroll, .. } => {
+            assert_eq!(scroll, 11, "must clamp at pending.len() - 1")
+        }
+        other => panic!("{other:?}"),
+    }
 }

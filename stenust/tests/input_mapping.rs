@@ -205,6 +205,8 @@ fn reviewing_model() -> Model {
         flow: AppFlow::ReviewingBatch {
             selection: 0,
             category: None,
+            scroll: 0,
+            verb_raiz: None,
         },
         ..Model::default()
     }
@@ -223,6 +225,20 @@ fn review_arrows_and_vim_keys_navigate_the_menu() {
     assert_eq!(
         map_key(&model, key(KeyCode::Char('j'))),
         Some(Message::MenuDown)
+    );
+}
+
+#[test]
+fn review_page_keys_scroll_by_a_page() {
+    let model = reviewing_model();
+
+    assert_eq!(
+        map_key(&model, key(KeyCode::PageUp)),
+        Some(Message::ScrollPageUp)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::PageDown)),
+        Some(Message::ScrollPageDown)
     );
 }
 
@@ -340,4 +356,40 @@ fn esc_aborts_the_plural_step() {
     let model = plural_model();
 
     assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
+}
+
+#[test]
+fn conjugation_keys_map_to_esteira_messages() {
+    use stenust::app::model::ConjugationState;
+    let model = Model {
+        flow: AppFlow::ConjugatingVerb(ConjugationState::default()),
+        ..Default::default()
+    };
+    assert_eq!(
+        map_key(&model, key(KeyCode::Enter)),
+        Some(Message::AdvanceConjugacao)
+    );
+    assert_eq!(
+        map_key(
+            &model,
+            KeyEvent::new(KeyCode::Right, crossterm::event::KeyModifiers::CONTROL)
+        ),
+        Some(Message::SkipConjugacao)
+    );
+    assert_eq!(
+        map_key(
+            &model,
+            KeyEvent::new(KeyCode::Left, crossterm::event::KeyModifiers::CONTROL)
+        ),
+        Some(Message::PreviousConjugacao)
+    );
+    assert_eq!(map_key(&model, key(KeyCode::Esc)), Some(Message::Cancel));
+    assert_eq!(
+        map_key(&model, key(KeyCode::Tab)),
+        Some(Message::ToggleField)
+    );
+    assert_eq!(
+        map_key(&model, key(KeyCode::Char('a'))),
+        Some(Message::EditInput(EditOp::Insert('a')))
+    );
 }

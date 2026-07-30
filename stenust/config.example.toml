@@ -1,0 +1,67 @@
+dictionary = "~/dicionario.json"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "presente_eu"
+palavra = "{raiz}"
+esteno = "{raiz}"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "presente_ele"
+palavra = "{^raiz}a"
+esteno = "*{raiz}"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "infinitivo"
+palavra = "{^raiz}ar"
+esteno = "{raiz}/AR"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "preterito_eu"
+palavra = "{^raiz}ei"
+esteno = "{raiz}/*EU"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "preterito_ele"
+palavra = "{^raiz}ou"
+esteno = "{raiz}/O*U"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "futuro_ele"
+palavra = "{^raiz}ará"
+esteno = "{raiz}/RA*"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "futuro_eles"
+palavra = "{^raiz}arão"
+esteno = "{raiz}/RAO"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "futuro_preterito"
+palavra = "{^raiz}aria"
+esteno = "{raiz}/RAEU"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "mais_que_perfeito"
+palavra = "{^raiz}ara"
+esteno = "{raiz}/A*R"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "imperfeito_subjuntivo"
+palavra = "{^raiz}asse"
+esteno = "{raiz}/AZ"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "subjuntivo_eles"
+palavra = "{^raiz}em"
+esteno = "{raiz}/*EM"

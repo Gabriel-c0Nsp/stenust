@@ -1,4 +1,5 @@
-use stenust::config::{Config, resolve_dictionary_path};
+use stenust::config::{Config, resolve_conjugation_table, resolve_dictionary_path};
+use stenust::domain::conjugation::{ConjugationError, ConjugationTable};
 
 #[test]
 fn parses_a_configured_dictionary_path() {
@@ -56,6 +57,7 @@ fn empty_configured_dictionary_resolves_to_none() {
 fn resolves_the_configured_dictionary_when_there_is_no_argument() {
     let config = Config {
         dictionary: "/tmp/main.json".to_string(),
+        ..Config::default()
     };
 
     let resolved = resolve_dictionary_path(None, &config).expect("path");
@@ -67,6 +69,7 @@ fn resolves_the_configured_dictionary_when_there_is_no_argument() {
 fn command_line_argument_wins_over_config() {
     let config = Config {
         dictionary: "/tmp/config.json".to_string(),
+        ..Config::default()
     };
 
     let resolved =
@@ -79,6 +82,7 @@ fn command_line_argument_wins_over_config() {
 fn blank_argument_falls_back_to_config() {
     let config = Config {
         dictionary: "/tmp/config.json".to_string(),
+        ..Config::default()
     };
 
     let resolved = resolve_dictionary_path(Some("   ".to_string()), &config).expect("path");
@@ -90,6 +94,7 @@ fn blank_argument_falls_back_to_config() {
 fn expands_a_leading_tilde_in_the_configured_path() {
     let config = Config {
         dictionary: "~/plover/main.json".to_string(),
+        ..Config::default()
     };
 
     let resolved = resolve_dictionary_path(None, &config).expect("path");
@@ -100,4 +105,83 @@ fn expands_a_leading_tilde_in_the_configured_path() {
         "expected under {home:?}: {resolved:?}"
     );
     assert!(resolved.ends_with("plover/main.json"));
+}
+
+#[test]
+fn absent_conjugacao_section_yields_the_default_table() {
+    let config = Config::parse("dictionary = \"/tmp/d.json\"").unwrap();
+    assert_eq!(
+        resolve_conjugation_table(&config).unwrap(),
+        ConjugationTable::default()
+    );
+}
+
+#[test]
+fn enabled_flexoes_are_kept_in_declared_order() {
+    let toml = r#"
+[[conjugacao.flexao]]
+nome = "presente_eu"
+palavra = "{raiz}"
+esteno = "{raiz}"
+
+[[conjugacao.flexao]]
+habilitado = false
+nome = "presente_ele"
+palavra = "{^raiz}a"
+esteno = "*{raiz}"
+
+[[conjugacao.flexao]]
+nome = "preterito_eu"
+palavra = "{^raiz}ei"
+esteno = "{raiz}/*EU"
+"#;
+    let config = Config::parse(toml).unwrap();
+    let table = resolve_conjugation_table(&config).unwrap();
+    let names: Vec<&str> = table.slots.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, vec!["presente_eu", "preterito_eu"]);
+}
+
+#[test]
+fn duplicate_name_is_rejected() {
+    let toml = r#"
+[[conjugacao.flexao]]
+nome = "x"
+palavra = "{raiz}"
+esteno = "{raiz}"
+
+[[conjugacao.flexao]]
+nome = "x"
+palavra = "{^raiz}a"
+esteno = "*{raiz}"
+"#;
+    let config = Config::parse(toml).unwrap();
+    assert_eq!(
+        resolve_conjugation_table(&config),
+        Err(ConjugationError::DuplicateSlot("x".to_string()))
+    );
+}
+
+#[test]
+fn template_without_root_is_rejected() {
+    let toml = r#"
+[[conjugacao.flexao]]
+nome = "x"
+palavra = "ei"
+esteno = "{raiz}/*EU"
+"#;
+    let config = Config::parse(toml).unwrap();
+    assert_eq!(
+        resolve_conjugation_table(&config),
+        Err(ConjugationError::MissingRoot("x".to_string()))
+    );
+}
+
+#[test]
+fn example_config_matches_the_default_table() {
+    let toml = include_str!("../config.example.toml");
+    let config = Config::parse(toml).unwrap();
+    assert_eq!(
+        resolve_conjugation_table(&config).unwrap(),
+        ConjugationTable::default()
+    );
 }
