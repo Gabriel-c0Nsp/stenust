@@ -967,7 +967,7 @@ fn cancelling_the_plural_step_discards_the_whole_batch() {
 }
 
 #[test]
-fn voltar_a_editar_from_a_two_entry_batch_reopens_the_plural_step() {
+fn voltar_a_editar_from_a_noun_batch_re_edits_the_base() {
     let model = apply(noun_at_plural_step(), Message::AdvanceFlexao);
     assert_eq!(
         model.pending.len(),
@@ -978,65 +978,50 @@ fn voltar_a_editar_from_a_two_entry_batch_reopens_the_plural_step() {
     let model = apply(model, Message::MenuDown);
     let model = apply(model, Message::MenuActivate);
 
-    let state = plural_state(&model);
-    assert_eq!(
-        state.steno.value(),
-        "KATS",
-        "the reopened step must carry the plural's steno, not reset to the first suggestion"
-    );
-    assert_eq!(
-        state.translation.value(),
-        "gatos",
-        "the reopened step must carry the plural's translation, not reset to the first suggestion"
-    );
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
     assert!(
-        !state.steno_candidates.is_empty(),
-        "the reopened step must rebuild its steno candidates"
-    );
-    assert!(
-        !state.word_candidates.is_empty(),
-        "the reopened step must rebuild its word candidates"
-    );
-    assert_eq!(
-        model.pending,
-        vec![stenust::domain::entry::Entry::new("KAT", "gato")],
-        "only the base entry stays staged once the plural step reopens"
+        model.pending.is_empty(),
+        "Voltar a Editar clears the whole batch, not just the last staged entry"
     );
 }
 
 #[test]
-fn voltar_a_editar_rebuilds_candidates_from_the_base_word_not_the_plural() {
-    let start = Model {
-        flow: AppFlow::AddingEntry(AddEntryState {
-            steno: TextInput::new("KAT"),
-            translation: TextInput::new("gato"),
-            category: Some(WordCategory::Noun),
-            ..Default::default()
-        }),
-        ..Model::default()
-    };
-    let model = apply(start, Message::ConfirmEntry);
-    let model = apply(model, Message::SkipFeminino);
+fn voltar_a_editar_from_a_four_form_feminine_batch_re_edits_the_base() {
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+    let model = apply(model, Message::AdvanceFeminino);
+    let model = apply(model, Message::AdvanceFlexao);
     let model = apply(model, Message::AdvanceFlexao);
     assert_eq!(
         model.pending.len(),
-        2,
-        "setup: both base and plural are staged before Voltar a Editar"
+        4,
+        "setup expects the base, feminine, base plural and feminine plural all staged"
     );
+    assert!(matches!(model.flow, AppFlow::ReviewingBatch { .. }));
 
     let model = apply(model, Message::MenuDown);
     let model = apply(model, Message::MenuActivate);
 
-    let state = plural_state(&model);
-    assert_eq!(
-        state.steno_candidates,
-        vec!["KATS"],
-        "rebuilding from base steno KAT produces [KATS]; rebuilding from the popped plural KATS would wrongly produce [KATSZ]"
-    );
-    assert_eq!(
-        state.word_candidates,
-        vec!["gatos"],
-        "rebuilding from base word gato produces [gatos]"
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KTR");
+            assert_eq!(state.translation.value(), "Doutor");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+    assert!(
+        model.pending.is_empty(),
+        "Voltar a Editar clears the whole four-form batch"
     );
 }
 
@@ -1336,6 +1321,22 @@ fn confirming_a_masculine_noun_opens_the_feminine_step() {
 fn a_noun_ending_in_a_skips_straight_to_the_plural_step() {
     let model = apply(masculine_noun_editor("KAS", "casa"), Message::ConfirmEntry);
     assert!(matches!(model.flow, AppFlow::SuggestingPlural(_)));
+}
+
+#[test]
+fn confirm_entry_strips_whitespace_from_the_staged_steno() {
+    let model = apply(masculine_noun_editor("KA T", "casa"), Message::ConfirmEntry);
+
+    assert_eq!(model.pending, vec![Entry::new("KAT", "casa")]);
+    match &model.flow {
+        AppFlow::SuggestingPlural(state) => {
+            assert!(
+                state.steno_candidates.iter().all(|c| !c.contains(' ')),
+                "the plural candidates must build on the whitespace-stripped base steno"
+            );
+        }
+        other => panic!("expected SuggestingPlural, got {other:?}"),
+    }
 }
 
 #[test]
