@@ -11,10 +11,14 @@ Para um substantivo `Doutor` / `KTR`, a esteira pode produzir ate 4 entradas:
 
 | forma | palavra | esteno |
 |-------|---------|--------|
-| base | Doutor | KTR |
-| feminino | Doutora | KT*R |
-| plural do base | Doutores | ... |
-| plural do feminino | Doutoras | ... |
+| base | Doutor | KTR (digitado pelo usuario) |
+| feminino | Doutora | add_asterisk(KTR) |
+| plural do base | Doutores | pluralize_steno(KTR) |
+| plural do feminino | Doutoras | pluralize_steno(feminino) |
+
+O esteno feminino sai de `add_asterisk` (star na posicao canonica do meio,
+depois de todas as teclas esquerdas); os plurais saem das regras de
+`pluralize_steno` ja existentes.
 
 Fora de escopo: irregulares (o->a e +a cobrem o comum; resto o usuario
 edita ou pula), feminino de verbo (ja existe via `presente_ele`), feminino
@@ -49,7 +53,8 @@ final -> `None` faz o passo feminino sumir (vai direto pro plural do base).
 
 Testes (`tests/feminization.rs`): `Doutor->Doutora`, `professor->professora`,
 `gato->gata`, `menino->menina`, `menina->None`, `Maria->None`, `""->None`,
-`feminize_steno("KTR")=="KT*R"`, `feminize_steno("-R")=="*R"`.
+`feminize_steno("-R")=="*R"`, `feminize_steno("SABG")=="SA*BG"` (valores ja
+verificados em `tests/steno_canonical.rs`).
 
 ## 2. Fluxo (maquina de estados)
 
