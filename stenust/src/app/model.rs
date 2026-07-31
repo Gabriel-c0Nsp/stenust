@@ -36,6 +36,8 @@ pub struct PluralState {
     pub word_index: usize,
     pub focused: AddField,
     pub category: Option<WordCategory>,
+    pub base: (String, String),
+    pub next_singular: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

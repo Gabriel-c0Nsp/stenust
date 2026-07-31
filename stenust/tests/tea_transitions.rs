@@ -766,6 +766,105 @@ fn stepping_back_unstages_the_base_entry() {
 }
 
 #[test]
+fn accepting_a_plural_with_a_next_singular_opens_a_second_plural_step() {
+    use stenust::app::model::PluralState;
+    let start = Model {
+        flow: AppFlow::SuggestingPlural(PluralState {
+            steno: TextInput::new("KATS"),
+            translation: TextInput::new("gatos"),
+            steno_candidates: vec!["KATS".to_string()],
+            word_candidates: vec!["gatos".to_string()],
+            steno_index: 0,
+            word_index: 0,
+            focused: AddField::default(),
+            category: Some(WordCategory::Noun),
+            base: ("KAT".to_string(), "gato".to_string()),
+            next_singular: Some(("KAT*".to_string(), "gata".to_string())),
+        }),
+        ..Model::default()
+    };
+
+    let model = apply(start, Message::AdvanceFlexao);
+
+    match &model.flow {
+        AppFlow::SuggestingPlural(state) => {
+            assert_eq!(state.translation.value(), "gatas");
+            assert_eq!(state.next_singular, None);
+            assert_eq!(state.base, ("KAT".to_string(), "gato".to_string()));
+        }
+        other => panic!("expected a second SuggestingPlural, got {other:?}"),
+    }
+    assert_eq!(model.pending, vec![Entry::new("KATS", "gatos")]);
+}
+
+#[test]
+fn skipping_a_plural_with_a_next_singular_opens_a_second_plural_step() {
+    use stenust::app::model::PluralState;
+    let start = Model {
+        flow: AppFlow::SuggestingPlural(PluralState {
+            steno: TextInput::new("KATS"),
+            translation: TextInput::new("gatos"),
+            steno_candidates: vec!["KATS".to_string()],
+            word_candidates: vec!["gatos".to_string()],
+            steno_index: 0,
+            word_index: 0,
+            focused: AddField::default(),
+            category: Some(WordCategory::Noun),
+            base: ("KAT".to_string(), "gato".to_string()),
+            next_singular: Some(("KAT*".to_string(), "gata".to_string())),
+        }),
+        ..Model::default()
+    };
+
+    let model = apply(start, Message::SkipFlexao);
+
+    match &model.flow {
+        AppFlow::SuggestingPlural(state) => {
+            assert_eq!(state.translation.value(), "gatas");
+            assert_eq!(state.next_singular, None);
+        }
+        other => panic!("expected a second SuggestingPlural, got {other:?}"),
+    }
+    assert!(model.pending.is_empty(), "skipping stages nothing");
+}
+
+#[test]
+fn stepping_back_from_the_plural_clears_the_batch_and_re_edits_the_base() {
+    use stenust::app::model::PluralState;
+    let start = Model {
+        pending: vec![Entry::new("KAT", "gato"), Entry::new("KAT*", "gata")],
+        flow: AppFlow::SuggestingPlural(PluralState {
+            steno: TextInput::new("KATS"),
+            translation: TextInput::new("gatos"),
+            steno_candidates: vec!["KATS".to_string()],
+            word_candidates: vec!["gatos".to_string()],
+            steno_index: 0,
+            word_index: 0,
+            focused: AddField::default(),
+            category: Some(WordCategory::Noun),
+            base: ("KAT".to_string(), "gato".to_string()),
+            next_singular: None,
+        }),
+        ..Model::default()
+    };
+
+    let model = apply(start, Message::PreviousFlexao);
+
+    assert!(
+        model.pending.is_empty(),
+        "stepping back clears the whole batch"
+    );
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KAT");
+            assert_eq!(state.translation.value(), "gato");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
 fn suggestion_navigation_moves_the_focused_column_and_fills_its_field() {
     let start = Model {
         flow: AppFlow::AddingEntry(AddEntryState {

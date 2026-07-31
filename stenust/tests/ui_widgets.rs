@@ -1024,6 +1024,8 @@ fn plural_model() -> Model {
             word_index: 0,
             focused: AddField::Steno,
             category: None,
+            base: (String::new(), String::new()),
+            next_singular: None,
         }),
         ..Model::default()
     }
