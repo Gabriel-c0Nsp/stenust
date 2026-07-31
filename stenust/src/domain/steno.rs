@@ -81,6 +81,8 @@ fn order_index(bank: &[char], c: char) -> usize {
 }
 
 fn parse_stroke(stroke: &str) -> Stroke {
+    let stroke: String = stroke.chars().filter(|c| !c.is_whitespace()).collect();
+    let stroke = stroke.as_str();
     let mut s = Stroke::default();
     if let Some(idx) = stroke.find('-') {
         for c in stroke[..idx].chars() {
