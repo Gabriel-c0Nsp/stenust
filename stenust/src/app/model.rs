@@ -41,6 +41,14 @@ pub struct PluralState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FeminineState {
+    pub steno: TextInput,
+    pub translation: TextInput,
+    pub focused: AddField,
+    pub base: (String, String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SearchState {
     pub query: TextInput,
     pub results: Vec<usize>,
@@ -68,6 +76,7 @@ pub enum AppFlow {
     },
     AddingEntry(AddEntryState),
     SuggestingPlural(PluralState),
+    SuggestingFeminine(FeminineState),
     ConjugatingVerb(ConjugationState),
     ReviewingBatch {
         selection: usize,

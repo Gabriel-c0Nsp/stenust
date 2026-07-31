@@ -359,6 +359,31 @@ fn esc_aborts_the_plural_step() {
 }
 
 #[test]
+fn feminine_step_maps_the_esteira_keys() {
+    use crossterm::event::KeyModifiers;
+    let model = Model {
+        flow: AppFlow::SuggestingFeminine(stenust::app::model::FeminineState::default()),
+        ..Model::default()
+    };
+    assert_eq!(
+        map_key(&model, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+        Some(Message::AdvanceFeminino)
+    );
+    assert_eq!(
+        map_key(&model, KeyEvent::new(KeyCode::Right, KeyModifiers::CONTROL)),
+        Some(Message::SkipFeminino)
+    );
+    assert_eq!(
+        map_key(&model, KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL)),
+        Some(Message::PreviousFeminino)
+    );
+    assert_eq!(
+        map_key(&model, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+        Some(Message::Cancel)
+    );
+}
+
+#[test]
 fn conjugation_keys_map_to_esteira_messages() {
     use stenust::app::model::ConjugationState;
     let model = Model {

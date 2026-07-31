@@ -711,7 +711,8 @@ fn noun_at_plural_step() -> Model {
         }),
         ..Model::default()
     };
-    apply(start, Message::ConfirmEntry)
+    let model = apply(start, Message::ConfirmEntry);
+    apply(model, Message::SkipFeminino)
 }
 
 fn plural_state(model: &Model) -> &stenust::app::model::PluralState {
@@ -876,6 +877,7 @@ fn suggestion_navigation_moves_the_focused_column_and_fills_its_field() {
         ..Model::default()
     };
     let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::SkipFeminino);
     let model = apply(model, Message::ToggleField);
 
     let model = apply(model, Message::NextSuggestion);
@@ -898,6 +900,7 @@ fn suggestion_navigation_wraps_around() {
         ..Model::default()
     };
     let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::SkipFeminino);
     let model = apply(model, Message::ToggleField);
 
     let model = apply(model, Message::PreviousSuggestion);
@@ -920,6 +923,7 @@ fn a_conflicting_plural_blocks_the_step() {
         ..Model::default()
     };
     let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::SkipFeminino);
     let model = apply(model, Message::EditInput(EditOp::End));
 
     assert!(!model.conflicts.is_empty(), "the suggested plural clashes");
@@ -945,6 +949,7 @@ fn a_plural_clashing_with_the_base_entry_is_caught() {
         ..Model::default()
     };
     let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::SkipFeminino);
     let model = apply(model, Message::EditInput(EditOp::Backspace));
 
     assert!(
@@ -1011,6 +1016,7 @@ fn voltar_a_editar_rebuilds_candidates_from_the_base_word_not_the_plural() {
         ..Model::default()
     };
     let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::SkipFeminino);
     let model = apply(model, Message::AdvanceFlexao);
     assert_eq!(
         model.pending.len(),
@@ -1081,6 +1087,7 @@ fn confirming_a_noun_detects_conflicts_in_the_suggested_plural_on_arrival() {
     };
 
     let model = apply(start, Message::ConfirmEntry);
+    let model = apply(model, Message::SkipFeminino);
 
     assert!(
         !model.conflicts.is_empty(),
@@ -1290,4 +1297,172 @@ fn review_scroll_clamps_within_the_batch() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+fn masculine_noun_editor(steno: &str, word: &str) -> Model {
+    Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new(steno),
+            translation: TextInput::new(word),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn confirming_a_masculine_noun_opens_the_feminine_step() {
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+
+    match &model.flow {
+        AppFlow::SuggestingFeminine(state) => {
+            assert_eq!(state.translation.value(), "Doutora");
+            assert_eq!(
+                state.steno.value(),
+                stenust::domain::feminize::feminize_steno("KTR")
+            );
+            assert_eq!(state.base, ("KTR".to_string(), "Doutor".to_string()));
+        }
+        other => panic!("expected SuggestingFeminine, got {other:?}"),
+    }
+    assert_eq!(model.pending, vec![Entry::new("KTR", "Doutor")]);
+}
+
+#[test]
+fn a_noun_ending_in_a_skips_straight_to_the_plural_step() {
+    let model = apply(masculine_noun_editor("KAS", "casa"), Message::ConfirmEntry);
+    assert!(matches!(model.flow, AppFlow::SuggestingPlural(_)));
+}
+
+#[test]
+fn accepting_the_feminine_stages_it_and_queues_its_plural() {
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+    let model = apply(model, Message::AdvanceFeminino);
+
+    match &model.flow {
+        AppFlow::SuggestingPlural(state) => {
+            assert_eq!(state.base, ("KTR".to_string(), "Doutor".to_string()));
+            assert_eq!(
+                state.next_singular,
+                Some((
+                    stenust::domain::feminize::feminize_steno("KTR"),
+                    "Doutora".to_string()
+                ))
+            );
+        }
+        other => panic!("expected the base plural step, got {other:?}"),
+    }
+    assert_eq!(
+        model.pending,
+        vec![
+            Entry::new("KTR", "Doutor"),
+            Entry::new(stenust::domain::feminize::feminize_steno("KTR"), "Doutora"),
+        ]
+    );
+}
+
+#[test]
+fn skipping_the_feminine_goes_to_the_base_plural_without_a_next_singular() {
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+    let model = apply(model, Message::SkipFeminino);
+
+    match &model.flow {
+        AppFlow::SuggestingPlural(state) => assert_eq!(state.next_singular, None),
+        other => panic!("expected the base plural step, got {other:?}"),
+    }
+    assert_eq!(model.pending, vec![Entry::new("KTR", "Doutor")]);
+}
+
+#[test]
+fn the_full_feminine_flow_produces_the_four_forms() {
+    use stenust::domain::pluralize::pluralize_word;
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+    let model = apply(model, Message::AdvanceFeminino);
+    let model = apply(model, Message::AdvanceFlexao);
+    let model = apply(model, Message::AdvanceFlexao);
+
+    assert!(matches!(model.flow, AppFlow::ReviewingBatch { .. }));
+    let words: Vec<&str> = model
+        .pending
+        .iter()
+        .map(|e| e.translation.as_str())
+        .collect();
+    let base_plural = pluralize_word("Doutor")[0].clone();
+    let fem_plural = pluralize_word("Doutora")[0].clone();
+    assert_eq!(
+        words,
+        vec![
+            "Doutor",
+            "Doutora",
+            base_plural.as_str(),
+            fem_plural.as_str()
+        ]
+    );
+}
+
+#[test]
+fn stepping_back_from_the_feminine_clears_the_batch_and_re_edits_the_base() {
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+    let model = apply(model, Message::PreviousFeminino);
+
+    assert!(model.pending.is_empty());
+    match model.flow {
+        AppFlow::AddingEntry(state) => {
+            assert_eq!(state.steno.value(), "KTR");
+            assert_eq!(state.translation.value(), "Doutor");
+            assert_eq!(state.category, Some(WordCategory::Noun));
+        }
+        other => panic!("expected AddingEntry, got {other:?}"),
+    }
+}
+
+#[test]
+fn cancelling_the_feminine_step_discards_the_batch() {
+    let model = apply(
+        masculine_noun_editor("KTR", "Doutor"),
+        Message::ConfirmEntry,
+    );
+    let model = apply(model, Message::Cancel);
+
+    assert!(model.pending.is_empty());
+    assert!(matches!(model.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn the_feminine_is_checked_against_the_dictionary_on_arrival() {
+    let mut dictionary = Dictionary::default();
+    dictionary.insert(stenust::domain::feminize::feminize_steno("KTR"), "outra");
+    let start = Model {
+        dictionary,
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: TextInput::new("KTR"),
+            translation: TextInput::new("Doutor"),
+            category: Some(WordCategory::Noun),
+            ..Default::default()
+        }),
+        ..Model::default()
+    };
+
+    let model = apply(start, Message::ConfirmEntry);
+
+    assert!(
+        !model.conflicts.is_empty(),
+        "the suggested feminine clashes with a dictionary entry on arrival"
+    );
 }
