@@ -22,9 +22,9 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         _title_gap,
         label_area,
         _label_gap,
+        _spacer,
         warn_area,
         fields_area,
-        _spacer,
         hint_area,
     ] = Layout::vertical([
         Constraint::Length(1),
@@ -32,9 +32,9 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Length(1),
+        Constraint::Min(0),
         Constraint::Length(1),
         Constraint::Length(3),
-        Constraint::Min(0),
         Constraint::Length(1),
     ])
     .areas(frame.area());
