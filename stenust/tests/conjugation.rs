@@ -22,7 +22,7 @@ fn default_table_generates_documented_word_and_steno_pairs() {
     assert!(pairs.contains(&("reclamei", "-R/*EU")));
     assert!(pairs.contains(&("reclamou", "-R/O*U")));
     assert!(pairs.contains(&("reclamará", "-R/RA*")));
-    assert!(pairs.contains(&("reclamem", "-R/*EM")));
+    assert!(pairs.contains(&("reclamem", "-R/*EBG")));
 }
 
 #[test]

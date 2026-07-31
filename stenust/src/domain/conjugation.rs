@@ -123,7 +123,7 @@ impl Default for ConjugationTable {
                 FlexaoSlot::new("futuro_preterito", "{^raiz}aria", "{raiz}/RAEU"),
                 FlexaoSlot::new("mais_que_perfeito", "{^raiz}ara", "{raiz}/A*R"),
                 FlexaoSlot::new("imperfeito_subjuntivo", "{^raiz}asse", "{raiz}/AZ"),
-                FlexaoSlot::new("subjuntivo_eles", "{^raiz}em", "{raiz}/*EM"),
+                FlexaoSlot::new("subjuntivo_eles", "{^raiz}em", "{raiz}/*EBG"),
             ],
         }
     }
