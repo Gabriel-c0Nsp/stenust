@@ -64,4 +64,4 @@ esteno = "{raiz}/AZ"
 habilitado = true
 nome = "subjuntivo_eles"
 palavra = "{^raiz}em"
-esteno = "{raiz}/*EM"
+esteno = "{raiz}/*EBG"

@@ -993,6 +993,54 @@ fn an_empty_column_renders_nothing() {
     );
 }
 
+fn feminine_model() -> Model {
+    Model {
+        flow: AppFlow::SuggestingFeminine(stenust::app::model::FeminineState {
+            steno: AppTextInput::new("KTR*"),
+            translation: AppTextInput::new("Doutora"),
+            focused: AddField::Steno,
+            base: ("KTR".to_string(), "Doutor".to_string()),
+        }),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn feminine_screen_shows_the_fields_anchored_to_the_bottom() {
+    let theme = Theme::default();
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::feminine_step::render(&feminine_model(), &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    let rows: Vec<String> = (0..24)
+        .map(|y| {
+            (0..80)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect();
+    let screen = rows.join("\n");
+
+    assert!(screen.contains("feminino"), "screen = {screen:?}");
+    assert!(screen.contains("Doutora"), "screen = {screen:?}");
+    assert!(screen.contains("esteno"), "screen = {screen:?}");
+    assert!(screen.contains("palavra"), "screen = {screen:?}");
+
+    let field_row = rows
+        .iter()
+        .position(|r| r.contains("Doutora"))
+        .expect("the palavra field must render");
+    assert!(
+        field_row >= 18,
+        "fields must sit near the bottom, got row {field_row}: {rows:?}"
+    );
+}
+
 fn plural_screen_rows(model: &Model, width: u16, height: u16) -> Vec<String> {
     let theme = Theme::default();
     let backend = TestBackend::new(width, height);
@@ -1024,6 +1072,8 @@ fn plural_model() -> Model {
             word_index: 0,
             focused: AddField::Steno,
             category: None,
+            base: (String::new(), String::new()),
+            next_singular: None,
         }),
         ..Model::default()
     }

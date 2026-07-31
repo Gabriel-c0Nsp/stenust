@@ -36,6 +36,16 @@ pub struct PluralState {
     pub word_index: usize,
     pub focused: AddField,
     pub category: Option<WordCategory>,
+    pub base: (String, String),
+    pub next_singular: Option<(String, String)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FeminineState {
+    pub steno: TextInput,
+    pub translation: TextInput,
+    pub focused: AddField,
+    pub base: (String, String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -66,6 +76,7 @@ pub enum AppFlow {
     },
     AddingEntry(AddEntryState),
     SuggestingPlural(PluralState),
+    SuggestingFeminine(FeminineState),
     ConjugatingVerb(ConjugationState),
     ReviewingBatch {
         selection: usize,

@@ -17,6 +17,10 @@ impl Steno {
     }
 }
 
+pub fn strip_whitespace(stroke: &str) -> String {
+    stroke.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
 const LEFT: [char; 7] = ['S', 'K', 'T', 'F', 'P', 'L', 'R'];
 const RIGHT: [char; 10] = ['R', 'W', 'B', 'P', 'G', 'H', 'T', 'S', 'D', 'Z'];
 
@@ -81,6 +85,8 @@ fn order_index(bank: &[char], c: char) -> usize {
 }
 
 fn parse_stroke(stroke: &str) -> Stroke {
+    let stroke: String = stroke.chars().filter(|c| !c.is_whitespace()).collect();
+    let stroke = stroke.as_str();
     let mut s = Stroke::default();
     if let Some(idx) = stroke.find('-') {
         for c in stroke[..idx].chars() {

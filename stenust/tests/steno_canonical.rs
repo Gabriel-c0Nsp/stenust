@@ -55,3 +55,18 @@ fn asterisk_is_idempotent() {
     assert_eq!(add_asterisk("*R"), "*R");
     assert_eq!(add_asterisk(&add_asterisk("SABG")), "SA*BG");
 }
+
+#[test]
+fn canonical_drops_a_leading_space() {
+    assert_eq!(canonicalize_stroke(" ABPD"), "ABPD");
+}
+
+#[test]
+fn canonical_drops_an_internal_space() {
+    assert_eq!(canonicalize_stroke("K ORD"), "KORD");
+}
+
+#[test]
+fn asterisk_drops_whitespace() {
+    assert_eq!(add_asterisk(" ABPD"), "A*BPD");
+}

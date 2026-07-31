@@ -298,10 +298,10 @@ Usos da letra `-Z`:
 |--------|-----------|
 | `-R/O*U` | reclamou |
 | `-R/RA*` | reclamará |
-| `-R/*EM` | reclamem |
+| `-R/*EBG` | reclamem |
 | `SAM/O*U` | examinou |
 | `SAM/RA*` | examinará |
-| `SAM/*EM` | examinem |
+| `SAM/*EBG` | examinem |
 
 ---
 

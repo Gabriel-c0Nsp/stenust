@@ -1,15 +1,17 @@
 use crate::app::effect::Effect;
 use crate::app::message::Message;
 use crate::app::model::{
-    AddEntryState, AddField, AppFlow, ConjugationState, Model, PluralState, RunningState,
-    SearchState,
+    AddEntryState, AddField, AppFlow, ConjugationState, FeminineState, Model, PluralState,
+    RunningState, SearchState,
 };
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::{detect_conflict, detect_conflict_in};
 use crate::domain::conjugation::conjugate;
 use crate::domain::entry::{Entry, WordCategory};
+use crate::domain::feminize::{feminize_steno, feminize_word};
 use crate::domain::pluralize::{pluralize_steno, pluralize_word};
 use crate::domain::search::search;
+use crate::domain::steno::strip_whitespace;
 
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
@@ -116,6 +118,10 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     AddField::Steno => state.steno.apply(op),
                     AddField::Translation => state.translation.apply(op),
                 },
+                AppFlow::SuggestingFeminine(state) => match state.focused {
+                    AddField::Steno => state.steno.apply(op),
+                    AddField::Translation => state.translation.apply(op),
+                },
                 AppFlow::ConjugatingVerb(state) => match state.focused {
                     AddField::Steno => state.steno.apply(op),
                     AddField::Translation => state.translation.apply(op),
@@ -143,6 +149,12 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     AddField::Translation => AddField::Steno,
                 }
             }
+            AppFlow::SuggestingFeminine(state) => {
+                state.focused = match state.focused {
+                    AddField::Steno => AddField::Translation,
+                    AddField::Translation => AddField::Steno,
+                }
+            }
             AppFlow::ConjugatingVerb(state) => {
                 state.focused = match state.focused {
                     AddField::Steno => AddField::Translation,
@@ -157,10 +169,13 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     state.steno.value().to_string(),
                     state.translation.value().to_string(),
                     state.category.clone(),
+                    state.base.clone(),
+                    state.next_singular.clone(),
                 )),
                 _ => None,
             };
-            if let Some((steno, translation, category)) = staged {
+            if let Some((steno, translation, category, base, next_singular)) = staged {
+                let steno = strip_whitespace(&steno);
                 let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
                 let clashes =
                     detect_conflict_in(&model.dictionary, &model.pending, &steno, &translation);
@@ -169,6 +184,46 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                     None if !incomplete => {
                         model.conflicts.clear();
                         model.pending.push(Entry::new(steno, translation));
+                        match next_singular {
+                            Some((ns_steno, ns_word)) => {
+                                model.flow = AppFlow::SuggestingPlural(plural_state(
+                                    &ns_steno, &ns_word, category, base, None,
+                                ));
+                                recompute_conflicts(&mut model);
+                            }
+                            None => {
+                                model.flow = AppFlow::ReviewingBatch {
+                                    selection: 0,
+                                    category,
+                                    scroll: 0,
+                                    verb_raiz: None,
+                                };
+                            }
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        Message::SkipFlexao => {
+            let next = match &model.flow {
+                AppFlow::SuggestingPlural(state) => Some((
+                    state.category.clone(),
+                    state.base.clone(),
+                    state.next_singular.clone(),
+                )),
+                _ => None,
+            };
+            if let Some((category, base, next_singular)) = next {
+                model.conflicts.clear();
+                match next_singular {
+                    Some((ns_steno, ns_word)) => {
+                        model.flow = AppFlow::SuggestingPlural(plural_state(
+                            &ns_steno, &ns_word, category, base, None,
+                        ));
+                        recompute_conflicts(&mut model);
+                    }
+                    None => {
                         model.flow = AppFlow::ReviewingBatch {
                             selection: 0,
                             category,
@@ -176,42 +231,99 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                             verb_raiz: None,
                         };
                     }
-                    None => {}
                 }
-            }
-        }
-        Message::SkipFlexao => {
-            if let AppFlow::SuggestingPlural(state) = &model.flow {
-                let category = state.category.clone();
-                model.conflicts.clear();
-                model.flow = AppFlow::ReviewingBatch {
-                    selection: 0,
-                    category,
-                    scroll: 0,
-                    verb_raiz: None,
-                };
             }
         }
         Message::PreviousFlexao => {
-            if let AppFlow::SuggestingPlural(state) = &model.flow {
-                let category = state.category.clone();
-                let staged = model.pending.pop();
-                let mut editor = AddEntryState {
+            let base = match &model.flow {
+                AppFlow::SuggestingPlural(state) => {
+                    Some((state.category.clone(), state.base.clone()))
+                }
+                _ => None,
+            };
+            if let Some((category, (base_steno, base_word))) = base {
+                model.pending.clear();
+                model.conflicts.clear();
+                model.flow = AppFlow::AddingEntry(AddEntryState {
+                    steno: TextInput::new(base_steno),
+                    translation: TextInput::new(base_word),
                     category,
                     ..Default::default()
-                };
-                if let Some(entry) = staged {
-                    editor.steno = TextInput::new(entry.steno);
-                    editor.translation = TextInput::new(entry.translation);
+                });
+                recompute_conflicts(&mut model);
+            }
+        }
+        Message::AdvanceFeminino => {
+            let resolved = if let AppFlow::SuggestingFeminine(state) = &model.flow {
+                let steno = state.steno.value().to_string();
+                let steno = strip_whitespace(&steno);
+                let translation = state.translation.value().to_string();
+                let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
+                let clash =
+                    detect_conflict_in(&model.dictionary, &model.pending, &steno, &translation);
+                Some((clash, incomplete, steno, translation, state.base.clone()))
+            } else {
+                None
+            };
+            if let Some((clash, incomplete, steno, translation, base)) = resolved {
+                match clash {
+                    Some(conflict) => model.conflicts = vec![conflict],
+                    None if incomplete => {}
+                    None => {
+                        model.conflicts.clear();
+                        model
+                            .pending
+                            .push(Entry::new(steno.clone(), translation.clone()));
+                        model.flow = AppFlow::SuggestingPlural(plural_state(
+                            &base.0,
+                            &base.1,
+                            Some(WordCategory::Noun),
+                            base.clone(),
+                            Some((steno, translation)),
+                        ));
+                        recompute_conflicts(&mut model);
+                    }
                 }
+            }
+        }
+        Message::SkipFeminino => {
+            let base = match &model.flow {
+                AppFlow::SuggestingFeminine(state) => Some(state.base.clone()),
+                _ => None,
+            };
+            if let Some(base) = base {
                 model.conflicts.clear();
-                model.flow = AppFlow::AddingEntry(editor);
+                model.flow = AppFlow::SuggestingPlural(plural_state(
+                    &base.0,
+                    &base.1,
+                    Some(WordCategory::Noun),
+                    base.clone(),
+                    None,
+                ));
+                recompute_conflicts(&mut model);
+            }
+        }
+        Message::PreviousFeminino => {
+            let base = match &model.flow {
+                AppFlow::SuggestingFeminine(state) => Some(state.base.clone()),
+                _ => None,
+            };
+            if let Some((base_steno, base_word)) = base {
+                model.pending.clear();
+                model.conflicts.clear();
+                model.flow = AppFlow::AddingEntry(AddEntryState {
+                    steno: TextInput::new(base_steno),
+                    translation: TextInput::new(base_word),
+                    category: Some(WordCategory::Noun),
+                    ..Default::default()
+                });
                 recompute_conflicts(&mut model);
             }
         }
         Message::AdvanceConjugacao => {
             let resolved = if let AppFlow::ConjugatingVerb(state) = &model.flow {
                 let steno = state.steno.value().to_string();
+                let steno = strip_whitespace(&steno);
                 let translation = state.translation.value().to_string();
                 let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
                 let haystack: Vec<Entry> = state.decided.iter().flatten().cloned().collect();
@@ -259,6 +371,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 None
             };
             if let Some((steno, translation, category)) = staged {
+                let steno = strip_whitespace(&steno);
                 let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
                 if !incomplete {
                     match detect_conflict(&model.dictionary, &steno, &translation) {
@@ -271,11 +384,25 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                                 model
                                     .pending
                                     .push(Entry::new(steno.clone(), translation.clone()));
-                                model.flow = AppFlow::SuggestingPlural(plural_state(
-                                    &steno,
-                                    &translation,
-                                    category,
-                                ));
+                                match feminize_word(&translation) {
+                                    Some(feminine_word) => {
+                                        model.flow = AppFlow::SuggestingFeminine(FeminineState {
+                                            steno: TextInput::new(feminize_steno(&steno)),
+                                            translation: TextInput::new(feminine_word),
+                                            focused: AddField::default(),
+                                            base: (steno.clone(), translation.clone()),
+                                        });
+                                    }
+                                    None => {
+                                        model.flow = AppFlow::SuggestingPlural(plural_state(
+                                            &steno,
+                                            &translation,
+                                            category,
+                                            (steno.clone(), translation.clone()),
+                                            None,
+                                        ));
+                                    }
+                                }
                                 recompute_conflicts(&mut model);
                             }
                         }
@@ -294,6 +421,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 AppFlow::ReviewingBatch { .. }
                     | AppFlow::SuggestingPlural(_)
                     | AppFlow::ConjugatingVerb(_)
+                    | AppFlow::SuggestingFeminine(_)
             ) {
                 model.pending.clear();
             }
@@ -301,7 +429,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 AppFlow::AddingEntry(_)
                 | AppFlow::ReviewingBatch { .. }
                 | AppFlow::SuggestingPlural(_)
-                | AppFlow::ConjugatingVerb(_) => AppFlow::AddMenu { selection: 0 },
+                | AppFlow::ConjugatingVerb(_)
+                | AppFlow::SuggestingFeminine(_) => AppFlow::AddMenu { selection: 0 },
                 _ => AppFlow::Browsing,
             };
         }
@@ -356,28 +485,19 @@ fn activate_review(
                 recompute_conflicts(model);
                 return None;
             }
-            let staged = model.pending.pop();
-            model.flow = match staged {
+            let base = model.pending.first().cloned();
+            model.pending.clear();
+            model.flow = match base {
+                Some(entry) => AppFlow::AddingEntry(AddEntryState {
+                    steno: TextInput::new(entry.steno),
+                    translation: TextInput::new(entry.translation),
+                    category,
+                    ..Default::default()
+                }),
                 None => AppFlow::AddingEntry(AddEntryState {
                     category,
                     ..Default::default()
                 }),
-                Some(entry) => {
-                    if model.pending.is_empty() {
-                        AppFlow::AddingEntry(AddEntryState {
-                            steno: TextInput::new(entry.steno),
-                            translation: TextInput::new(entry.translation),
-                            category,
-                            ..Default::default()
-                        })
-                    } else {
-                        let base = model.pending[0].clone();
-                        let mut state = plural_state(&base.steno, &base.translation, category);
-                        state.steno = TextInput::new(entry.steno);
-                        state.translation = TextInput::new(entry.translation);
-                        AppFlow::SuggestingPlural(state)
-                    }
-                }
             };
             recompute_conflicts(model);
             None
@@ -399,6 +519,12 @@ fn recompute_conflicts(model: &mut Model) {
             state.translation.value(),
         ),
         AppFlow::SuggestingPlural(state) => detect_conflict_in(
+            &model.dictionary,
+            &model.pending,
+            state.steno.value(),
+            state.translation.value(),
+        ),
+        AppFlow::SuggestingFeminine(state) => detect_conflict_in(
             &model.dictionary,
             &model.pending,
             state.steno.value(),
@@ -503,7 +629,13 @@ fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
     }
 }
 
-fn plural_state(steno: &str, translation: &str, category: Option<WordCategory>) -> PluralState {
+fn plural_state(
+    steno: &str,
+    translation: &str,
+    category: Option<WordCategory>,
+    base: (String, String),
+    next_singular: Option<(String, String)>,
+) -> PluralState {
     let steno_candidates = pluralize_steno(steno);
     let word_candidates = pluralize_word(translation);
     PluralState {
@@ -515,6 +647,8 @@ fn plural_state(steno: &str, translation: &str, category: Option<WordCategory>) 
         word_index: 0,
         focused: AddField::default(),
         category,
+        base,
+        next_singular,
     }
 }
 

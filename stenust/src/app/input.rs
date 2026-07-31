@@ -13,6 +13,7 @@ pub fn map_key(model: &Model, key: KeyEvent) -> Option<Message> {
         AppFlow::AddMenu { .. } => map_add_menu_key(key),
         AppFlow::AddingEntry(_) => map_add_entry_key(key),
         AppFlow::SuggestingPlural(_) => map_plural_key(key),
+        AppFlow::SuggestingFeminine(_) => map_feminine_key(key),
         AppFlow::ConjugatingVerb(_) => map_conjugation_key(key),
         AppFlow::ReviewingBatch { .. } => map_review_key(key),
         AppFlow::Searching(_) => map_search_key(key),
@@ -98,6 +99,29 @@ fn map_conjugation_key(key: KeyEvent) -> Option<Message> {
     match key.code {
         KeyCode::Esc => Some(Message::Cancel),
         KeyCode::Enter => Some(Message::AdvanceConjugacao),
+        KeyCode::Tab => Some(Message::ToggleField),
+        KeyCode::Backspace => Some(Message::EditInput(EditOp::Backspace)),
+        KeyCode::Delete => Some(Message::EditInput(EditOp::Delete)),
+        KeyCode::Left => Some(Message::EditInput(EditOp::Left)),
+        KeyCode::Right => Some(Message::EditInput(EditOp::Right)),
+        KeyCode::Home => Some(Message::EditInput(EditOp::Home)),
+        KeyCode::End => Some(Message::EditInput(EditOp::End)),
+        KeyCode::Char(c) => Some(Message::EditInput(EditOp::Insert(c))),
+        _ => None,
+    }
+}
+
+fn map_feminine_key(key: KeyEvent) -> Option<Message> {
+    if key.modifiers.contains(KeyModifiers::CONTROL) {
+        return match key.code {
+            KeyCode::Right => Some(Message::SkipFeminino),
+            KeyCode::Left => Some(Message::PreviousFeminino),
+            _ => None,
+        };
+    }
+    match key.code {
+        KeyCode::Esc => Some(Message::Cancel),
+        KeyCode::Enter => Some(Message::AdvanceFeminino),
         KeyCode::Tab => Some(Message::ToggleField),
         KeyCode::Backspace => Some(Message::EditInput(EditOp::Backspace)),
         KeyCode::Delete => Some(Message::EditInput(EditOp::Delete)),
