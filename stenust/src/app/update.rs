@@ -353,7 +353,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 state.decided.pop();
                 let flexao = &state.flexoes[state.index];
                 state.steno = TextInput::new(flexao.steno.clone());
-                state.translation = TextInput::new(flexao.word.clone());
+                state.translation =
+                    TextInput::new(flexao.words.first().cloned().unwrap_or_default());
             }
             model.conflicts.clear();
             recompute_conflicts(&mut model);
@@ -461,7 +462,9 @@ fn activate_review(
                         match flexoes.first().cloned() {
                             Some(first) => AppFlow::ConjugatingVerb(ConjugationState {
                                 steno: TextInput::new(first.steno),
-                                translation: TextInput::new(first.word),
+                                translation: TextInput::new(
+                                    first.words.first().cloned().unwrap_or_default(),
+                                ),
                                 flexoes,
                                 index: 0,
                                 decided: Vec::new(),
@@ -580,7 +583,7 @@ fn start_conjugation(model: &mut Model, raiz_steno: &str, raiz_word: &str) {
     let first = flexoes[0].clone();
     model.flow = AppFlow::ConjugatingVerb(ConjugationState {
         steno: TextInput::new(first.steno),
-        translation: TextInput::new(first.word),
+        translation: TextInput::new(first.words.first().cloned().unwrap_or_default()),
         flexoes,
         index: 0,
         decided: Vec::new(),
@@ -600,7 +603,7 @@ fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
         } else {
             let flexao = &state.flexoes[state.index];
             state.steno = TextInput::new(flexao.steno.clone());
-            state.translation = TextInput::new(flexao.word.clone());
+            state.translation = TextInput::new(flexao.words.first().cloned().unwrap_or_default());
             false
         }
     } else {

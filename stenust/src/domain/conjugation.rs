@@ -5,7 +5,7 @@ use crate::domain::steno::{add_asterisk, canonicalize_stroke};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FlexaoSlot {
     pub name: String,
-    pub word_template: String,
+    pub word_templates: Vec<String>,
     pub steno_template: String,
 }
 
@@ -17,7 +17,22 @@ impl FlexaoSlot {
     ) -> Self {
         Self {
             name: name.into(),
-            word_template: word_template.into(),
+            word_templates: vec![word_template.into()],
+            steno_template: steno_template.into(),
+        }
+    }
+
+    pub fn with_alternatives(
+        name: impl Into<String>,
+        word_templates: &[&str],
+        steno_template: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            word_templates: word_templates
+                .iter()
+                .map(|template| template.to_string())
+                .collect(),
             steno_template: steno_template.into(),
         }
     }
@@ -31,7 +46,7 @@ pub struct ConjugationTable {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Flexao {
     pub slot: String,
-    pub word: String,
+    pub words: Vec<String>,
     pub steno: String,
 }
 
@@ -47,7 +62,11 @@ pub fn conjugate(table: &ConjugationTable, raiz_word: &str, raiz_steno: &str) ->
         .iter()
         .map(|slot| Flexao {
             slot: slot.name.clone(),
-            word: expand_word(&slot.word_template, raiz_word),
+            words: slot
+                .word_templates
+                .iter()
+                .map(|template| expand_word(template, raiz_word))
+                .collect(),
             steno: expand_steno(&slot.steno_template, raiz_steno),
         })
         .collect()
@@ -101,7 +120,12 @@ impl ConjugationTable {
             if !seen.insert(slot.name.as_str()) {
                 return Err(ConjugationError::DuplicateSlot(slot.name.clone()));
             }
-            if !has_root(&slot.word_template) || !has_root(&slot.steno_template) {
+            let word_ok = !slot.word_templates.is_empty()
+                && slot
+                    .word_templates
+                    .iter()
+                    .all(|template| has_root(template));
+            if !word_ok || !has_root(&slot.steno_template) {
                 return Err(ConjugationError::MissingRoot(slot.name.clone()));
             }
         }

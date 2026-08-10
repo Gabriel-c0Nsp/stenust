@@ -1226,7 +1226,7 @@ fn re_editing_a_verb_batch_after_skipping_presente_eu_rebuilds_from_the_original
     match m2.flow {
         AppFlow::ConjugatingVerb(state) => {
             assert_eq!(
-                state.flexoes[0].word, "reclamo",
+                state.flexoes[0].words[0], "reclamo",
                 "the rebuilt esteira must start from the original raiz, not the accepted preterito_eu"
             );
             assert_eq!(state.flexoes[0].steno, "-R");
