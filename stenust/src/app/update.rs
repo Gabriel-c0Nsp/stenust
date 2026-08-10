@@ -351,10 +351,7 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             {
                 state.index -= 1;
                 state.decided.pop();
-                let flexao = &state.flexoes[state.index];
-                state.steno = TextInput::new(flexao.steno.clone());
-                state.translation =
-                    TextInput::new(flexao.words.first().cloned().unwrap_or_default());
+                load_step(state);
             }
             model.conflicts.clear();
             recompute_conflicts(&mut model);
@@ -459,25 +456,22 @@ fn activate_review(
                 model.flow = match verb_raiz {
                     Some((word, steno)) => {
                         let flexoes = conjugate(&model.conjugation, &word, &steno);
-                        match flexoes.first().cloned() {
-                            Some(first) => AppFlow::ConjugatingVerb(ConjugationState {
-                                steno: TextInput::new(first.steno),
-                                translation: TextInput::new(
-                                    first.words.first().cloned().unwrap_or_default(),
-                                ),
-                                flexoes,
-                                index: 0,
-                                decided: Vec::new(),
-                                focused: AddField::default(),
-                                raiz_word: word,
-                                raiz_steno: steno,
-                            }),
-                            None => AppFlow::AddingEntry(AddEntryState {
+                        if flexoes.is_empty() {
+                            AppFlow::AddingEntry(AddEntryState {
                                 steno: TextInput::new(steno),
                                 translation: TextInput::new(word),
                                 category,
                                 ..Default::default()
-                            }),
+                            })
+                        } else {
+                            let mut state = ConjugationState {
+                                flexoes,
+                                raiz_word: word,
+                                raiz_steno: steno,
+                                ..Default::default()
+                            };
+                            load_step(&mut state);
+                            AppFlow::ConjugatingVerb(state)
                         }
                     }
                     None => AppFlow::AddingEntry(AddEntryState {
@@ -574,23 +568,30 @@ fn scroll_by(model: &mut Model, delta: isize) {
     }
 }
 
+fn load_step(state: &mut ConjugationState) {
+    let Some(flexao) = state.flexoes.get(state.index) else {
+        return;
+    };
+    state.steno = TextInput::new(flexao.steno.clone());
+    state.translation = TextInput::new(flexao.words.first().cloned().unwrap_or_default());
+    state.word_candidates = flexao.words.clone();
+    state.word_index = 0;
+}
+
 fn start_conjugation(model: &mut Model, raiz_steno: &str, raiz_word: &str) {
     let flexoes = conjugate(&model.conjugation, raiz_word, raiz_steno);
     if flexoes.is_empty() {
         model.flow = AppFlow::AddMenu { selection: 0 };
         return;
     }
-    let first = flexoes[0].clone();
-    model.flow = AppFlow::ConjugatingVerb(ConjugationState {
-        steno: TextInput::new(first.steno),
-        translation: TextInput::new(first.words.first().cloned().unwrap_or_default()),
+    let mut state = ConjugationState {
         flexoes,
-        index: 0,
-        decided: Vec::new(),
-        focused: AddField::default(),
         raiz_word: raiz_word.to_string(),
         raiz_steno: raiz_steno.to_string(),
-    });
+        ..Default::default()
+    };
+    load_step(&mut state);
+    model.flow = AppFlow::ConjugatingVerb(state);
     recompute_conflicts(model);
 }
 
@@ -601,9 +602,7 @@ fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
         if state.index >= state.flexoes.len() {
             true
         } else {
-            let flexao = &state.flexoes[state.index];
-            state.steno = TextInput::new(flexao.steno.clone());
-            state.translation = TextInput::new(flexao.words.first().cloned().unwrap_or_default());
+            load_step(state);
             false
         }
     } else {
@@ -656,8 +655,8 @@ fn plural_state(
 }
 
 fn move_suggestion(model: &mut Model, delta: isize) {
-    if let AppFlow::SuggestingPlural(state) = &mut model.flow {
-        match state.focused {
+    match &mut model.flow {
+        AppFlow::SuggestingPlural(state) => match state.focused {
             AddField::Steno => {
                 let len = state.steno_candidates.len();
                 if len == 0 {
@@ -676,7 +675,17 @@ fn move_suggestion(model: &mut Model, delta: isize) {
                     ((state.word_index as isize + delta).rem_euclid(len as isize)) as usize;
                 state.translation = TextInput::new(state.word_candidates[state.word_index].clone());
             }
+        },
+        AppFlow::ConjugatingVerb(state) => {
+            let len = state.word_candidates.len();
+            if state.focused != AddField::Translation || len == 0 {
+                return;
+            }
+            state.word_index =
+                ((state.word_index as isize + delta).rem_euclid(len as isize)) as usize;
+            state.translation = TextInput::new(state.word_candidates[state.word_index].clone());
         }
+        _ => {}
     }
     recompute_conflicts(model);
 }

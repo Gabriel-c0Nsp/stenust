@@ -93,6 +93,8 @@ fn map_conjugation_key(key: KeyEvent) -> Option<Message> {
         return match key.code {
             KeyCode::Right => Some(Message::SkipConjugacao),
             KeyCode::Left => Some(Message::PreviousConjugacao),
+            KeyCode::Down => Some(Message::NextSuggestion),
+            KeyCode::Up => Some(Message::PreviousSuggestion),
             _ => None,
         };
     }
