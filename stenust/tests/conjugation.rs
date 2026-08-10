@@ -130,3 +130,37 @@ fn validate_rejects_alternatives_when_one_of_them_lacks_the_root() {
         Err(ConjugationError::MissingRoot("gerundio".to_string()))
     );
 }
+
+#[test]
+fn the_default_table_covers_gerundio_and_presente_eles() {
+    let table = ConjugationTable::default();
+    let names: Vec<&str> = table.slots.iter().map(|slot| slot.name.as_str()).collect();
+
+    assert_eq!(
+        names,
+        vec![
+            "presente_eu",
+            "presente_ele",
+            "infinitivo",
+            "gerundio",
+            "preterito_eu",
+            "preterito_ele",
+            "futuro_ele",
+            "futuro_eles",
+            "futuro_preterito",
+            "mais_que_perfeito",
+            "imperfeito_subjuntivo",
+            "presente_eles",
+            "subjuntivo_eles",
+        ]
+    );
+
+    let flexoes = conjugate(&table, "examino", "SABG");
+    assert_eq!(slot(&flexoes, "gerundio").steno, "SABG/*D");
+    assert_eq!(
+        slot(&flexoes, "gerundio").words,
+        vec!["examinando", "examinendo", "examinindo"]
+    );
+    assert_eq!(slot(&flexoes, "presente_eles").steno, "SABG/A*BG");
+    assert_eq!(slot(&flexoes, "presente_eles").words, vec!["examinam"]);
+}

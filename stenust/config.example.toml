@@ -20,6 +20,12 @@ esteno = "{raiz}/AR"
 
 [[conjugacao.flexao]]
 habilitado = true
+nome = "gerundio"
+palavra = ["{^raiz}ando", "{^raiz}endo", "{^raiz}indo"]
+esteno = "{raiz}/*D"
+
+[[conjugacao.flexao]]
+habilitado = true
 nome = "preterito_eu"
 palavra = "{^raiz}ei"
 esteno = "{raiz}/*EU"
@@ -59,6 +65,12 @@ habilitado = true
 nome = "imperfeito_subjuntivo"
 palavra = "{^raiz}asse"
 esteno = "{raiz}/AZ"
+
+[[conjugacao.flexao]]
+habilitado = true
+nome = "presente_eles"
+palavra = "{^raiz}am"
+esteno = "{raiz}/A*BG"
 
 [[conjugacao.flexao]]
 habilitado = true

@@ -140,6 +140,11 @@ impl Default for ConjugationTable {
                 FlexaoSlot::new("presente_eu", "{raiz}", "{raiz}"),
                 FlexaoSlot::new("presente_ele", "{^raiz}a", "*{raiz}"),
                 FlexaoSlot::new("infinitivo", "{^raiz}ar", "{raiz}/AR"),
+                FlexaoSlot::with_alternatives(
+                    "gerundio",
+                    &["{^raiz}ando", "{^raiz}endo", "{^raiz}indo"],
+                    "{raiz}/*D",
+                ),
                 FlexaoSlot::new("preterito_eu", "{^raiz}ei", "{raiz}/*EU"),
                 FlexaoSlot::new("preterito_ele", "{^raiz}ou", "{raiz}/O*U"),
                 FlexaoSlot::new("futuro_ele", "{^raiz}ará", "{raiz}/RA*"),
@@ -147,6 +152,7 @@ impl Default for ConjugationTable {
                 FlexaoSlot::new("futuro_preterito", "{^raiz}aria", "{raiz}/RAEU"),
                 FlexaoSlot::new("mais_que_perfeito", "{^raiz}ara", "{raiz}/A*R"),
                 FlexaoSlot::new("imperfeito_subjuntivo", "{^raiz}asse", "{raiz}/AZ"),
+                FlexaoSlot::new("presente_eles", "{^raiz}am", "{raiz}/A*BG"),
                 FlexaoSlot::new("subjuntivo_eles", "{^raiz}em", "{raiz}/*EBG"),
             ],
         }
