@@ -104,7 +104,7 @@ FlexaoSlot::with_alternatives(nome, &["{^raiz}ando", "{^raiz}endo", "{^raiz}indo
 
 `new` mantém as 12 linhas de candidata única enxutas no `Default`.
 
-`validate` passa a exigir `{raiz}` em **cada** template da lista e rejeita lista vazia. Os dois casos reusam `ConjugationError::MissingRoot`; a mensagem de boot em `main.rs` passa a ser "a flexão \"{nome}\" tem template de palavra vazio ou sem {raiz}". Nenhuma variante de erro nova.
+`validate` passa a exigir `{raiz}` em **cada** template da lista e rejeita lista vazia. Os dois casos reusam `ConjugationError::MissingRoot`; a mensagem de boot em `main.rs` passa a ser "a flexão \"{nome}\" tem template vazio ou sem {raiz}", cobrindo também o template de esteno, que dispara o mesmo erro. Nenhuma variante de erro nova.
 
 **Esteno não muda.** `expand_steno` canonicaliza só o primeiro toque e anexa o resto verbatim, então `{raiz}/*D` e `{raiz}/A*BG` já saem certos com o código atual.
 
