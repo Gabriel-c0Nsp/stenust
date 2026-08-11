@@ -418,3 +418,21 @@ fn conjugation_keys_map_to_esteira_messages() {
         Some(Message::EditInput(EditOp::Insert('a')))
     );
 }
+
+#[test]
+fn ctrl_up_and_down_walk_the_candidates_in_the_conjugation_esteira() {
+    use stenust::app::model::ConjugationState;
+    let model = Model {
+        flow: AppFlow::ConjugatingVerb(ConjugationState::default()),
+        ..Model::default()
+    };
+
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Down)),
+        Some(Message::NextSuggestion)
+    );
+    assert_eq!(
+        map_key(&model, ctrl(KeyCode::Up)),
+        Some(Message::PreviousSuggestion)
+    );
+}

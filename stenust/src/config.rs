@@ -19,11 +19,30 @@ pub struct ConjugacaoConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(
+    untagged,
+    expecting = "palavra deve ser uma string ou uma lista de strings"
+)]
+pub enum PalavraTemplate {
+    Uma(String),
+    Varias(Vec<String>),
+}
+
+impl PalavraTemplate {
+    pub fn templates(&self) -> Vec<String> {
+        match self {
+            Self::Uma(template) => vec![template.clone()],
+            Self::Varias(templates) => templates.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct FlexaoConfig {
     #[serde(default = "default_true")]
     pub habilitado: bool,
     pub nome: String,
-    pub palavra: String,
+    pub palavra: PalavraTemplate,
     pub esteno: String,
 }
 
@@ -40,7 +59,11 @@ pub fn resolve_conjugation_table(config: &Config) -> Result<ConjugationTable, Co
         .flexao
         .iter()
         .filter(|f| f.habilitado)
-        .map(|f| FlexaoSlot::new(&f.nome, &f.palavra, &f.esteno))
+        .map(|f| FlexaoSlot {
+            name: f.nome.clone(),
+            word_templates: f.palavra.templates(),
+            steno_template: f.esteno.clone(),
+        })
         .collect();
     let table = ConjugationTable { slots };
     table.validate()?;

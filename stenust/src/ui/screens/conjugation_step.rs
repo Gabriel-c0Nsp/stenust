@@ -5,10 +5,13 @@ use ratatui::widgets::Paragraph;
 
 use crate::app::model::{AddField, AppFlow, Model};
 use crate::ui::theme::Theme;
+use crate::ui::widgets::suggestion_column::SuggestionColumn;
 use crate::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
 use crate::ui::widgets::title_banner::TitleBanner;
 
 const HINT: &str = "Aceitar: <Enter>  Pular: Ctrl+→  Voltar: Ctrl+←  Campo: <Tab>  Abortar: <Esc>";
+const HINT_COM_CANDIDATAS: &str =
+    "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestões: Ctrl+↑/↓ Abortar: <Esc>";
 
 pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
     let state = match &model.flow {
@@ -22,7 +25,7 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         _title_gap,
         label_area,
         _label_gap,
-        _spacer,
+        columns_area,
         warn_area,
         fields_area,
         hint_area,
@@ -55,6 +58,25 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         )),
         label_area,
     );
+
+    if state.word_candidates.len() > 1 {
+        let [_steno_column, word_column] =
+            Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
+                .areas(columns_area);
+        let selected = state
+            .word_candidates
+            .iter()
+            .position(|candidate| candidate == state.translation.value());
+        frame.render_widget(
+            SuggestionColumn::new(
+                &state.word_candidates,
+                selected,
+                state.focused == AddField::Translation,
+                theme,
+            ),
+            word_column,
+        );
+    }
 
     let conflict = model.conflicts.first();
     if let Some(conflict) = conflict {
@@ -96,7 +118,12 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         word_area,
     );
 
-    frame.render_widget(Paragraph::new(Line::styled(HINT, theme.link)), hint_area);
+    let hint = if state.word_candidates.len() > 1 {
+        HINT_COM_CANDIDATAS
+    } else {
+        HINT
+    };
+    frame.render_widget(Paragraph::new(Line::styled(hint, theme.link)), hint_area);
 
     let (cx, cy) = match state.focused {
         AddField::Steno => cursor_position(steno_area, &state.steno),

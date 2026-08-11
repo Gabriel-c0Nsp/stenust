@@ -1168,3 +1168,81 @@ fn plural_screen_shows_one_marker_when_the_field_matches_a_candidate() {
     assert_eq!(marked.len(), 1, "rows = {rows:?}");
     assert!(marked[0].contains("gatas"), "rows = {rows:?}");
 }
+
+fn conjugation_screen_rows(model: &Model, width: u16, height: u16) -> Vec<String> {
+    let theme = Theme::default();
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::conjugation_step::render(model, &theme, f))
+        .unwrap();
+
+    let buf = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buf.cell((x, y)).unwrap().symbol().to_string())
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect()
+}
+
+fn conjugation_model(words: &[&str]) -> Model {
+    let words: Vec<String> = words.iter().map(|word| word.to_string()).collect();
+    Model {
+        flow: AppFlow::ConjugatingVerb(stenust::app::model::ConjugationState {
+            flexoes: vec![stenust::domain::conjugation::Flexao {
+                slot: "gerundio".to_string(),
+                words: words.clone(),
+                steno: "-R/*D".to_string(),
+            }],
+            index: 0,
+            decided: Vec::new(),
+            steno: AppTextInput::new("-R/*D"),
+            translation: AppTextInput::new(words[0].clone()),
+            word_candidates: words,
+            word_index: 0,
+            focused: AddField::Translation,
+            raiz_word: "reclamo".to_string(),
+            raiz_steno: "-R".to_string(),
+        }),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn conjugation_screen_lists_the_gerundio_candidates() {
+    let model = conjugation_model(&["reclamando", "reclamendo", "reclamindo"]);
+    let screen = conjugation_screen_rows(&model, 80, 24).join("\n");
+
+    assert!(screen.contains("reclamendo"), "screen = {screen:?}");
+    assert!(screen.contains("reclamindo"), "screen = {screen:?}");
+    assert!(
+        screen.contains("Sugestões: Ctrl+↑/↓"),
+        "screen = {screen:?}"
+    );
+}
+
+#[test]
+fn conjugation_screen_hides_the_column_for_a_single_candidate() {
+    let model = conjugation_model(&["reclamo"]);
+    let screen = conjugation_screen_rows(&model, 80, 24).join("\n");
+
+    assert!(screen.contains("reclamo"), "screen = {screen:?}");
+    assert!(!screen.contains("Sugestões"), "screen = {screen:?}");
+    assert!(screen.contains("Campo: <Tab>"), "screen = {screen:?}");
+}
+
+#[test]
+fn conjugation_screen_hint_fits_80_columns_when_there_are_candidates() {
+    let model = conjugation_model(&["reclamando", "reclamendo", "reclamindo"]);
+    let rows = conjugation_screen_rows(&model, 80, 24);
+
+    assert_eq!(
+        &rows[23],
+        "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestões: Ctrl+↑/↓ Abortar: <Esc>",
+        "hint must render intact at 80 columns, not truncated: rows = {rows:?}"
+    );
+}

@@ -185,3 +185,50 @@ fn example_config_matches_the_default_table() {
         ConjugationTable::default()
     );
 }
+
+#[test]
+fn a_single_word_template_string_still_parses() {
+    let toml = r#"
+[[conjugacao.flexao]]
+nome = "preterito_eu"
+palavra = "{^raiz}ei"
+esteno = "{raiz}/*EU"
+"#;
+    let config = Config::parse(toml).unwrap();
+    let table = resolve_conjugation_table(&config).unwrap();
+
+    assert_eq!(table.slots[0].word_templates, vec!["{^raiz}ei"]);
+}
+
+#[test]
+fn a_list_of_word_templates_parses_into_alternatives() {
+    let toml = r#"
+[[conjugacao.flexao]]
+nome = "gerundio"
+palavra = ["{^raiz}ando", "{^raiz}endo", "{^raiz}indo"]
+esteno = "{raiz}/*D"
+"#;
+    let config = Config::parse(toml).unwrap();
+    let table = resolve_conjugation_table(&config).unwrap();
+
+    assert_eq!(
+        table.slots[0].word_templates,
+        vec!["{^raiz}ando", "{^raiz}endo", "{^raiz}indo"]
+    );
+}
+
+#[test]
+fn an_empty_word_template_list_is_rejected() {
+    let toml = r#"
+[[conjugacao.flexao]]
+nome = "x"
+palavra = []
+esteno = "{raiz}/*D"
+"#;
+    let config = Config::parse(toml).unwrap();
+
+    assert_eq!(
+        resolve_conjugation_table(&config),
+        Err(ConjugationError::MissingRoot("x".to_string()))
+    );
+}

@@ -285,23 +285,27 @@ Usos da letra `-Z`:
 | `FORWM` | fossem |
 | `TOBG` | toma |
 | `TORWBG/-RWBG` | tomássemos |
-| `SAM/AR` | examinar |
-| `SAM/AMOS` | examinamos |
+| `SABG/AR` | examinar |
+| `SABG/AMOS` | examinamos |
 
 ---
 
-## 25. Flexões com Asterisco — OU, RÁ, EM
+## 25. Flexões com Asterisco — OU, RÁ, EM, AM
 
 > Assim como **OU** e **RÁ**, toda conjugação terminada em **EM** leva asterisco.
+
+> A terminação **AM** também leva, no toque `A*BG`: sem o asterisco, `ABG` é a palavra **amigo**, frequente em frase corrida. Essa distinção só funciona porque a flexão é sempre o toque final de um grupo com barra, como em `-R/A*BG`, nunca um toque avulso: sozinho, `A*BG` é a palavra **amiga**. O asterisco fica depois do A porque a ordem do meio é `A O * E U`.
 
 | Esteno | Resultado |
 |--------|-----------|
 | `-R/O*U` | reclamou |
 | `-R/RA*` | reclamará |
 | `-R/*EBG` | reclamem |
-| `SAM/O*U` | examinou |
-| `SAM/RA*` | examinará |
-| `SAM/*EBG` | examinem |
+| `-R/A*BG` | reclamam |
+| `SABG/O*U` | examinou |
+| `SABG/RA*` | examinará |
+| `SABG/*EBG` | examinem |
+| `SABG/A*BG` | examinam |
 
 ---
 
@@ -463,6 +467,21 @@ Usos da letra `-Z`:
 | Esteno | Resultado |
 |--------|-----------|
 | `FAHD` | facção |
+
+---
+
+## 45. Sufixo *D — Gerúndio
+
+> Toque próprio depois da raiz, e não sufixo colado. Não confundir com a seção 20, em que o `-D` **colado** à raiz faz o particípio passado (`SABGD` = examinado).
+
+> A terminação varia com a conjugação do verbo: **ANDO**, **ENDO**, **INDO**. O esteno é o mesmo nos três casos.
+
+| Esteno | Resultado |
+|--------|-----------|
+| `-R/*D` | reclamando |
+| `SABG/*D` | examinando |
+| `SKREW/*D` | escrevendo |
+| `SKAOEU/*D` | discutindo |
 
 ---
 

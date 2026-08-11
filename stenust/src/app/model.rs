@@ -62,6 +62,8 @@ pub struct ConjugationState {
     pub decided: Vec<Option<Entry>>,
     pub steno: TextInput,
     pub translation: TextInput,
+    pub word_candidates: Vec<String>,
+    pub word_index: usize,
     pub focused: AddField,
     pub raiz_word: String,
     pub raiz_steno: String,

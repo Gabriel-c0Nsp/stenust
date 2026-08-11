@@ -81,7 +81,7 @@ fn conjugation_config_error_message(error: &ConjugationError) -> String {
             format!("a flexão \"{name}\" aparece mais de uma vez")
         }
         ConjugationError::MissingRoot(name) => {
-            format!("a flexão \"{name}\" tem um template sem {{raiz}}")
+            format!("a flexão \"{name}\" tem template vazio ou sem {{raiz}}")
         }
     };
     format!("stenust: configuração de conjugação inválida: {detail}")
