@@ -119,7 +119,7 @@ pub word_candidates: Vec<String>,
 pub word_index: usize,
 ```
 
-**`load_step`:** hoje quatro pontos carregam um passo repetindo o mesmo par de linhas (`start_conjugation`, `advance_conjugation`, o braço `PreviousConjugacao` e a reconstrução da esteira em `activate_review`). Com candidatas cada um viraria quatro linhas. Extrair `load_step(state)`, que preenche esteno, palavra, candidatas e índice a partir de `flexoes[index]`, e fazer os quatro chamarem.
+**`load_step`:** hoje quatro pontos carregam um passo repetindo o mesmo par de linhas (`start_conjugation`, `advance_conjugation`, o braço `PreviousConjugacao` e a reconstrução da esteira em `activate_review`). Com candidatas cada um viraria quatro linhas. Extrair `load_step(state)`, que preenche esteno, palavra, candidatas e índice a partir de `flexoes[index]`, e fazer os quatro chamarem. Um passo com mais de uma candidata chega com o campo palavra já focado, para que as teclas de sugestão funcionem sem precisar de `Tab`.
 
 **Teclas:** `map_conjugation_key` ganha Ctrl+↓ e Ctrl+↑ mapeando para `NextSuggestion` e `PreviousSuggestion`, mensagens que já existem para o plural.
 

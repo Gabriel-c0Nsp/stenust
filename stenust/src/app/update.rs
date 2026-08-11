@@ -576,6 +576,9 @@ fn load_step(state: &mut ConjugationState) {
     state.translation = TextInput::new(flexao.words.first().cloned().unwrap_or_default());
     state.word_candidates = flexao.words.clone();
     state.word_index = 0;
+    if state.word_candidates.len() > 1 {
+        state.focused = AddField::Translation;
+    }
 }
 
 fn start_conjugation(model: &mut Model, raiz_steno: &str, raiz_word: &str) {
@@ -678,7 +681,7 @@ fn move_suggestion(model: &mut Model, delta: isize) {
         },
         AppFlow::ConjugatingVerb(state) => {
             let len = state.word_candidates.len();
-            if state.focused != AddField::Translation || len == 0 {
+            if state.focused != AddField::Translation || len < 2 {
                 return;
             }
             state.word_index =

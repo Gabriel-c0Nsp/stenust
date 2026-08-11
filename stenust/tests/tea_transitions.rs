@@ -1504,7 +1504,6 @@ fn the_gerundio_step_loads_every_candidate_word() {
 fn navigating_candidates_changes_the_word_and_leaves_the_steno_alone() {
     let (m, _) = update(verb_model(gerundio_table()), Message::ConfirmEntry);
     let (m, _) = update(m, Message::AdvanceConjugacao);
-    let m = apply(m, Message::ToggleField);
     let (m, _) = update(m, Message::NextSuggestion);
 
     match m.flow {
@@ -1521,6 +1520,7 @@ fn navigating_candidates_changes_the_word_and_leaves_the_steno_alone() {
 fn navigating_candidates_with_the_steno_focused_does_nothing() {
     let (m, _) = update(verb_model(gerundio_table()), Message::ConfirmEntry);
     let (m, _) = update(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::ToggleField);
     let (m, _) = update(m, Message::NextSuggestion);
 
     match m.flow {
@@ -1536,7 +1536,6 @@ fn navigating_candidates_with_the_steno_focused_does_nothing() {
 fn going_back_a_step_reloads_the_candidates_from_scratch() {
     let (m, _) = update(verb_model(gerundio_table()), Message::ConfirmEntry);
     let (m, _) = update(m, Message::AdvanceConjugacao);
-    let m = apply(m, Message::ToggleField);
     let (m, _) = update(m, Message::NextSuggestion);
     let (m, _) = update(m, Message::PreviousConjugacao);
     let (m, _) = update(m, Message::AdvanceConjugacao);
@@ -1546,6 +1545,42 @@ fn going_back_a_step_reloads_the_candidates_from_scratch() {
             assert_eq!(state.word_index, 0);
             assert_eq!(state.translation.value(), "reclamando");
             assert_eq!(state.word_candidates.len(), 3);
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+}
+
+#[test]
+fn arriving_at_a_step_with_candidates_focuses_the_word_field() {
+    let (m, _) = update(verb_model(gerundio_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+
+    match &m.flow {
+        AppFlow::ConjugatingVerb(state) => assert_eq!(state.focused, AddField::Translation),
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+
+    let (m, _) = update(m, Message::NextSuggestion);
+
+    match m.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(state.translation.value(), "reclamendo");
+            assert_eq!(state.word_index, 1);
+        }
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+}
+
+#[test]
+fn candidate_navigation_wraps_around_at_the_gerundio_step() {
+    let (m, _) = update(verb_model(gerundio_table()), Message::ConfirmEntry);
+    let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::PreviousSuggestion);
+
+    match m.flow {
+        AppFlow::ConjugatingVerb(state) => {
+            assert_eq!(state.translation.value(), "reclamindo");
+            assert_eq!(state.word_index, 2);
         }
         other => panic!("esperado ConjugatingVerb, veio {other:?}"),
     }

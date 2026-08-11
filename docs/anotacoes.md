@@ -285,8 +285,8 @@ Usos da letra `-Z`:
 | `FORWM` | fossem |
 | `TOBG` | toma |
 | `TORWBG/-RWBG` | tomássemos |
-| `SAM/AR` | examinar |
-| `SAM/AMOS` | examinamos |
+| `SABG/AR` | examinar |
+| `SABG/AMOS` | examinamos |
 
 ---
 
@@ -294,7 +294,7 @@ Usos da letra `-Z`:
 
 > Assim como **OU** e **RÁ**, toda conjugação terminada em **EM** leva asterisco.
 
-> A terminação **AM** também leva, no toque `A*BG`: sem o asterisco, `ABG` é a palavra **amigo**, frequente em frase corrida. O asterisco fica depois do A porque a ordem do meio é `A O * E U`.
+> A terminação **AM** também leva, no toque `A*BG`: sem o asterisco, `ABG` é a palavra **amigo**, frequente em frase corrida. Essa distinção só funciona porque a flexão é sempre o toque final de um grupo com barra, como em `-R/A*BG`, nunca um toque avulso: sozinho, `A*BG` é a palavra **amiga**. O asterisco fica depois do A porque a ordem do meio é `A O * E U`.
 
 | Esteno | Resultado |
 |--------|-----------|
@@ -302,9 +302,9 @@ Usos da letra `-Z`:
 | `-R/RA*` | reclamará |
 | `-R/*EBG` | reclamem |
 | `-R/A*BG` | reclamam |
-| `SAM/O*U` | examinou |
-| `SAM/RA*` | examinará |
-| `SAM/*EBG` | examinem |
+| `SABG/O*U` | examinou |
+| `SABG/RA*` | examinará |
+| `SABG/*EBG` | examinem |
 | `SABG/A*BG` | examinam |
 
 ---
