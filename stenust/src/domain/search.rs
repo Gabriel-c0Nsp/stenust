@@ -27,6 +27,7 @@ fn normalize(text: &str, fold: bool) -> String {
 }
 
 pub fn matches(haystack: &str, query: &str) -> bool {
+    let query = query.trim_end();
     let fold = !has_diacritics(query);
     normalize(haystack, fold).contains(&normalize(query, fold))
 }

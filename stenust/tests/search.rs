@@ -132,3 +132,17 @@ fn matches_is_case_and_accent_aware() {
     assert!(!matches("distancia", "distância"));
     assert!(matches("{PLOVER:TOGGLE}", ":"));
 }
+
+#[test]
+fn trailing_space_from_a_steno_stroke_does_not_break_the_query() {
+    let dictionary = sample_dictionary();
+
+    assert_eq!(search(&dictionary, "gato "), vec![0, 1]);
+}
+
+#[test]
+fn a_query_of_only_spaces_returns_every_entry() {
+    let dictionary = sample_dictionary();
+
+    assert_eq!(search(&dictionary, "  "), vec![0, 1, 2, 3]);
+}
