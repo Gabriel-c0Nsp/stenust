@@ -44,6 +44,13 @@ A ferramenta abrange:
 | RF-01.6 | A cada nova inserção, o sistema deve realizar uma varredura completa do dicionário JSON em busca de conflitos, incluindo as flexões derivadas. |
 | RF-01.7 | O usuário deve poder alterar tanto a palavra sugerida quanto o esteno correspondente a qualquer flexão antes de confirmar a inserção. |
 | RF-01.8 | O usuário deve poder pular etapas de flexão individualmente por meio de botão ou atalho de teclado dedicado. |
+| RF-01.9 | O pipeline de flexões verbais (RF-01.3) deve terminar com uma etapa de substantivação, na qual o usuário registra a palavra substantivada do verbo (ex.: oficiar → ofício). A etapa existe apenas no pipeline de verbos; as demais categorias não a recebem. |
+| RF-01.10 | A etapa de substantivação deve poder ser pulada, como as etapas de flexão (RF-01.8). |
+| RF-01.11 | O campo da palavra substantivada deve iniciar vazio, sem sugestão. A forma substantivada não segue regra morfológica previsível (ex.: certificar → certidão, aproveitar → proveito), então o usuário a digita do zero. |
+| RF-01.12 | O esteno da palavra substantivada deve ser sugerido a partir do radical do verbo, acrescido do `-S` final no mesmo toque e na ordem canônica do layout (ex.: `OIF/AR` → `OIFS`; `SP/ER` → `SP-S`). |
+| RF-01.13 | Quando o usuário preencher a palavra substantivada, o sistema deve oferecer em seguida a pluralização dessa palavra e do seu esteno, com o mesmo algoritmo e as mesmas sugestões de RF-01.4. Quando a etapa de substantivação for pulada, não há etapa de plural. |
+| RF-01.14 | O esteno sugerido para o plural da palavra substantivada deve terminar em `-SZ`: como o `-S` final já marca a substantivação, o plural o mantém e acrescenta o `-Z` (ex.: `OIFS` → `OIFSZ`, ofício → ofícios; `SP-S` → `SP-SZ`). |
+| RF-01.15 | O esteno sugerido para a palavra substantivada e para o seu plural deve passar pela mesma detecção de conflitos das demais etapas do pipeline (RF-01.6, RNF-01), contra o dicionário e contra as entradas já decididas no pipeline. Se o esteno sugerido já estiver mapeado, seja por uma forma do próprio verbo (ex.: uma flexão terminada em -s), seja por outra palavra, o conflito deve ser exibido da mesma forma que nas demais etapas, já a partir da sugestão, mesmo com o campo da palavra ainda vazio. |
 
 ---
 
@@ -133,6 +140,7 @@ A aplicação adota a **The Elm Architecture (TEA)**, modelando o sistema como u
 |---|---|
 | **Esteno** | Sequência de teclas que representa uma palavra ou sílaba no sistema de estenotipia |
 | **Flexão verbal** | Variação morfológica de um verbo (tempo, modo, pessoa, número) |
+| **Palavra substantivada** | Forma nominal derivada de um verbo, escrita com o radical do verbo acrescido do `-S` final (ex.: `OIF/AR` = oficiar, `OIFS` = ofício). O plural termina em `-SZ` (`OIFSZ` = ofícios) |
 | **Conflito** | Situação em que um esteno já está mapeado para uma palavra diferente no dicionário |
 | **TUI** | *Text User Interface* — interface gráfica operada em terminal |
 | **TEA** | *The Elm Architecture* — padrão de arquitetura reativa com estado centralizado |

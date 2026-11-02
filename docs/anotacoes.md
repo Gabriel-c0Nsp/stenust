@@ -137,12 +137,37 @@
 
 ---
 
-## 11. Substantivação com Prefixo -S
+## 11. Substantivação com Sufixo -S
+
+> A palavra substantivada se forma a partir da **abreviação do verbo** (o radical, primeiro toque), acrescentando o `-S` **final** no mesmo toque. Não confundir com o `S` **inicial** da seção 10, que negativa a palavra.
 
 | Esteno | Resultado |
 |--------|-----------|
+| `OIF/AR` | oficiar |
+| `OIFS` | ofício |
+| `STEIF/AR` | certificar |
+| `STEIFS` | certidão |
+| `SAER/AR` | assessorar |
+| `SAERS` | assessor |
+| `SUIP/ER` | surpreender |
+| `SUIPS` | surpreso |
 | `REF` | referencio |
-| `SREF` | referência |
+| `REFS` | referência |
+
+> Em toque sem vogal, o `-S` vem depois do hífen: `SP/ER` = superintender, `SP-S` = superintendência.
+
+> O esteno é previsível, a palavra não: certificar vira certidão, aproveitar vira proveito. A forma substantivada nem sempre é um substantivo (surpreso, favorito, exterior). Há exceções, como `SUF` = suficiência e `SFRUT` = usufruto.
+
+> **Plural da substantivada: `-SZ`.** O `-S` já marca a substantivação, então o plural mantém o `-S` e acrescenta o `-Z` final (seção 12).
+
+| Esteno | Resultado |
+|--------|-----------|
+| `OIFS` | ofício |
+| `OIFSZ` | ofícios |
+| `SAERS` | assessor |
+| `SAERSZ` | assessores |
+| `SP-S` | superintendência |
+| `SP-SZ` | superintendências |
 
 ---
 
