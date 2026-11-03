@@ -45,6 +45,9 @@ pub fn pluralize_word(word: &str) -> Vec<String> {
 }
 
 pub fn pluralize_steno(steno: &str) -> Vec<String> {
+    if steno.ends_with("SZ") {
+        return vec![steno.to_string()];
+    }
     if steno.ends_with('Z') {
         return vec![format!("{}SZ", strip(steno, 1))];
     }

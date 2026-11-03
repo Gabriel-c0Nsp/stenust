@@ -93,3 +93,14 @@ fn x_endings_are_invariable() {
 fn the_stem_keeps_its_original_case() {
     assert_eq!(pluralize_word("Visão"), vec!["Visões"]);
 }
+
+#[test]
+fn the_plural_of_a_substantivated_steno_adds_z() {
+    assert_eq!(pluralize_steno("TERBGS"), vec!["TERBGSZ"]);
+    assert_eq!(pluralize_steno("SP-S"), vec!["SP-SZ"]);
+}
+
+#[test]
+fn a_steno_already_ending_in_sz_has_no_distinct_plural() {
+    assert_eq!(pluralize_steno("KTEUSZ"), vec!["KTEUSZ"]);
+}
