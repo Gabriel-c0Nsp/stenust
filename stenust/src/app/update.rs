@@ -350,8 +350,11 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
                 && state.index > 0
             {
                 state.index -= 1;
-                state.decided.pop();
+                let restored = state.decided.pop().flatten();
                 load_step(state);
+                if let Some(entry) = restored {
+                    restore_decision(state, entry);
+                }
             }
             model.conflicts.clear();
             recompute_conflicts(&mut model);
@@ -579,6 +582,16 @@ fn load_step(state: &mut ConjugationState) {
         state.focused = AddField::Translation;
     }
     state.word_candidates = words;
+}
+
+fn restore_decision(state: &mut ConjugationState, entry: Entry) {
+    state.word_index = state
+        .word_candidates
+        .iter()
+        .position(|word| *word == entry.translation)
+        .unwrap_or(0);
+    state.steno = TextInput::new(entry.steno);
+    state.translation = TextInput::new(entry.translation);
 }
 
 fn step_suggestion(state: &ConjugationState) -> Option<(String, Vec<String>, bool)> {

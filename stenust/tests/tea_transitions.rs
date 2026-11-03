@@ -1774,3 +1774,46 @@ fn aborting_at_the_plural_discards_the_whole_batch() {
     assert!(matches!(m.flow, AppFlow::AddMenu { .. }));
     assert!(m.pending.is_empty());
 }
+
+#[test]
+fn going_back_from_the_plural_restores_the_typed_substantivacao() {
+    let m = apply(at_plural("reclamação"), Message::PreviousConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.current_step(), Some(VerbStep::Substantivacao));
+    assert_eq!(state.steno.value(), "-RS");
+    assert_eq!(state.translation.value(), "reclamação");
+    assert_eq!(state.decided.len(), 2);
+}
+
+#[test]
+fn going_back_restores_an_edited_flexao() {
+    let m = apply(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let m = apply(m, Message::ToggleField);
+    let m = type_text(m, "x");
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::PreviousConjugacao);
+    assert_eq!(conjugation_state(&m).translation.value(), "reclamox");
+}
+
+#[test]
+fn going_back_to_a_skipped_flexao_shows_its_suggestion() {
+    let m = apply(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let m = apply(m, Message::SkipConjugacao);
+    let m = apply(m, Message::PreviousConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.steno.value(), "-R");
+    assert_eq!(state.translation.value(), "reclamo");
+}
+
+#[test]
+fn going_back_to_an_accepted_candidate_points_at_it() {
+    let m = apply(verb_model(gerundio_table()), Message::ConfirmEntry);
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::NextSuggestion);
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::PreviousConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.translation.value(), "reclamendo");
+    assert_eq!(state.word_index, 1);
+    assert_eq!(state.word_candidates.len(), 3);
+}
