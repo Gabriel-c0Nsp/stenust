@@ -1817,3 +1817,11 @@ fn going_back_to_an_accepted_candidate_points_at_it() {
     assert_eq!(state.word_index, 1);
     assert_eq!(state.word_candidates.len(), 3);
 }
+
+#[test]
+fn a_typed_word_with_spaces_does_not_conflict_with_its_own_mapping() {
+    let mut m = verb_model(two_slot_table());
+    m.dictionary.insert("-RS", "reclamação");
+    let m = type_text(at_substantivacao(m), " reclamação ");
+    assert!(m.conflicts.is_empty(), "conflicts = {:?}", m.conflicts);
+}

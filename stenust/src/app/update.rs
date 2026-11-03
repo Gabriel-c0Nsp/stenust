@@ -322,10 +322,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
         }
         Message::AdvanceConjugacao => {
             let resolved = if let AppFlow::ConjugatingVerb(state) = &model.flow {
-                let steno = state.steno.value().to_string();
-                let steno = strip_whitespace(&steno);
-                let translation = state.translation.value().trim().to_string();
-                let incomplete = steno.trim().is_empty() || translation.is_empty();
+                let (steno, translation) = typed_entry(state);
+                let incomplete = steno.is_empty() || translation.is_empty();
                 let haystack: Vec<Entry> = state.decided.iter().flatten().cloned().collect();
                 let clash = detect_conflict_in(&model.dictionary, &haystack, &steno, &translation);
                 Some((clash, incomplete, steno, translation))
@@ -532,12 +530,8 @@ fn recompute_conflicts(model: &mut Model) {
         ),
         AppFlow::ConjugatingVerb(state) => {
             let haystack: Vec<Entry> = state.decided.iter().flatten().cloned().collect();
-            detect_conflict_in(
-                &model.dictionary,
-                &haystack,
-                state.steno.value(),
-                state.translation.value(),
-            )
+            let (steno, translation) = typed_entry(state);
+            detect_conflict_in(&model.dictionary, &haystack, &steno, &translation)
         }
         _ => return,
     };
@@ -582,6 +576,13 @@ fn load_step(state: &mut ConjugationState) {
         state.focused = AddField::Translation;
     }
     state.word_candidates = words;
+}
+
+fn typed_entry(state: &ConjugationState) -> (String, String) {
+    (
+        strip_whitespace(state.steno.value()),
+        state.translation.value().trim().to_string(),
+    )
 }
 
 fn restore_decision(state: &mut ConjugationState, entry: Entry) {
