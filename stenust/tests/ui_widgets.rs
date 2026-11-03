@@ -1,11 +1,15 @@
+use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
+use stenust::app::input::map_key;
 use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, SearchState};
 use stenust::app::text_input::TextInput as AppTextInput;
 use stenust::app::text_input::TextInput as TextInputState;
+use stenust::app::update::update;
 use stenust::domain::conflict::detect_conflict;
 use stenust::domain::dictionary::Dictionary;
+use stenust::domain::entry::WordCategory;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
@@ -1245,4 +1249,72 @@ fn conjugation_screen_hint_fits_80_columns_when_there_are_candidates() {
         "Aceitar: <Enter> Pular: Ctrl+→ Voltar: Ctrl+← Sugestões: Ctrl+↑/↓ Abortar: <Esc>",
         "hint must render intact at 80 columns, not truncated: rows = {rows:?}"
     );
+}
+
+fn conjugation_model_at(index: usize) -> Model {
+    let mut model = conjugation_model(&["reclamo"]);
+    if let AppFlow::ConjugatingVerb(state) = &mut model.flow {
+        state.index = index;
+    }
+    model
+}
+
+#[test]
+fn conjugation_screen_counts_the_two_substantivacao_steps() {
+    let screen = conjugation_screen_rows(&conjugation_model_at(0), 80, 24).join(
+        "
+",
+    );
+    assert!(
+        screen.contains("Flexão 1/3: gerundio"),
+        "screen = {screen:?}"
+    );
+}
+
+#[test]
+fn conjugation_screen_labels_the_substantivacao_step() {
+    let screen = conjugation_screen_rows(&conjugation_model_at(1), 80, 24).join(
+        "
+",
+    );
+    assert!(screen.contains("Substantivação 2/3"), "screen = {screen:?}");
+    assert!(!screen.contains("Flexão"), "screen = {screen:?}");
+}
+
+#[test]
+fn conjugation_screen_labels_the_plural_of_the_substantivacao() {
+    let screen = conjugation_screen_rows(&conjugation_model_at(2), 80, 24).join(
+        "
+",
+    );
+    assert!(
+        screen.contains("Plural da substantivação 3/3"),
+        "screen = {screen:?}"
+    );
+}
+
+#[test]
+fn enter_through_the_default_flexoes_lands_on_the_substantivacao_screen() {
+    let mut model = Model {
+        flow: AppFlow::AddingEntry(AddEntryState {
+            steno: AppTextInput::new("-R"),
+            translation: AppTextInput::new("reclamo"),
+            category: Some(WordCategory::Verb),
+            focused: AddField::Steno,
+        }),
+        ..Model::default()
+    };
+    for _ in 0..14 {
+        let message = map_key(&model, KeyEvent::from(KeyCode::Enter)).unwrap();
+        model = update(model, message).0;
+    }
+    let screen = conjugation_screen_rows(&model, 80, 24).join(
+        "
+",
+    );
+    assert!(
+        screen.contains("Substantivação 14/15"),
+        "screen = {screen:?}"
+    );
+    assert!(screen.contains("-RS"), "screen = {screen:?}");
 }
