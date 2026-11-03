@@ -1261,10 +1261,7 @@ fn conjugation_model_at(index: usize) -> Model {
 
 #[test]
 fn conjugation_screen_counts_the_two_substantivacao_steps() {
-    let screen = conjugation_screen_rows(&conjugation_model_at(0), 80, 24).join(
-        "
-",
-    );
+    let screen = conjugation_screen_rows(&conjugation_model_at(0), 80, 24).join("\n");
     assert!(
         screen.contains("Flexão 1/3: gerundio"),
         "screen = {screen:?}"
@@ -1273,20 +1270,14 @@ fn conjugation_screen_counts_the_two_substantivacao_steps() {
 
 #[test]
 fn conjugation_screen_labels_the_substantivacao_step() {
-    let screen = conjugation_screen_rows(&conjugation_model_at(1), 80, 24).join(
-        "
-",
-    );
+    let screen = conjugation_screen_rows(&conjugation_model_at(1), 80, 24).join("\n");
     assert!(screen.contains("Substantivação 2/3"), "screen = {screen:?}");
     assert!(!screen.contains("Flexão"), "screen = {screen:?}");
 }
 
 #[test]
 fn conjugation_screen_labels_the_plural_of_the_substantivacao() {
-    let screen = conjugation_screen_rows(&conjugation_model_at(2), 80, 24).join(
-        "
-",
-    );
+    let screen = conjugation_screen_rows(&conjugation_model_at(2), 80, 24).join("\n");
     assert!(
         screen.contains("Plural da substantivação 3/3"),
         "screen = {screen:?}"
@@ -1308,10 +1299,7 @@ fn enter_through_the_default_flexoes_lands_on_the_substantivacao_screen() {
         let message = map_key(&model, KeyEvent::from(KeyCode::Enter)).unwrap();
         model = update(model, message).0;
     }
-    let screen = conjugation_screen_rows(&model, 80, 24).join(
-        "
-",
-    );
+    let screen = conjugation_screen_rows(&model, 80, 24).join("\n");
     assert!(
         screen.contains("Substantivação 14/15"),
         "screen = {screen:?}"
