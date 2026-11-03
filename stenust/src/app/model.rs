@@ -69,6 +69,29 @@ pub struct ConjugationState {
     pub raiz_steno: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerbStep<'a> {
+    Flexao(&'a Flexao),
+    Substantivacao,
+    PluralSubstantivacao,
+}
+
+impl ConjugationState {
+    pub fn total_steps(&self) -> usize {
+        self.flexoes.len() + 2
+    }
+
+    pub fn current_step(&self) -> Option<VerbStep<'_>> {
+        let flexoes = self.flexoes.len();
+        match self.index {
+            i if i < flexoes => Some(VerbStep::Flexao(&self.flexoes[i])),
+            i if i == flexoes => Some(VerbStep::Substantivacao),
+            i if i == flexoes + 1 => Some(VerbStep::PluralSubstantivacao),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum AppFlow {
     #[default]

@@ -2,7 +2,7 @@ use crate::app::effect::Effect;
 use crate::app::message::Message;
 use crate::app::model::{
     AddEntryState, AddField, AppFlow, ConjugationState, FeminineState, Model, PluralState,
-    RunningState, SearchState,
+    RunningState, SearchState, VerbStep,
 };
 use crate::app::text_input::TextInput;
 use crate::domain::conflict::{detect_conflict, detect_conflict_in};
@@ -11,7 +11,7 @@ use crate::domain::entry::{Entry, WordCategory};
 use crate::domain::feminize::{feminize_steno, feminize_word};
 use crate::domain::pluralize::{pluralize_steno, pluralize_word};
 use crate::domain::search::search;
-use crate::domain::steno::strip_whitespace;
+use crate::domain::steno::{add_final_s, strip_whitespace};
 
 pub const MENU_LEN: usize = 3;
 pub const ADD_MENU_LEN: usize = 4;
@@ -324,8 +324,8 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             let resolved = if let AppFlow::ConjugatingVerb(state) = &model.flow {
                 let steno = state.steno.value().to_string();
                 let steno = strip_whitespace(&steno);
-                let translation = state.translation.value().to_string();
-                let incomplete = steno.trim().is_empty() || translation.trim().is_empty();
+                let translation = state.translation.value().trim().to_string();
+                let incomplete = steno.trim().is_empty() || translation.is_empty();
                 let haystack: Vec<Entry> = state.decided.iter().flatten().cloned().collect();
                 let clash = detect_conflict_in(&model.dictionary, &haystack, &steno, &translation);
                 Some((clash, incomplete, steno, translation))
@@ -569,15 +569,27 @@ fn scroll_by(model: &mut Model, delta: isize) {
 }
 
 fn load_step(state: &mut ConjugationState) {
-    let Some(flexao) = state.flexoes.get(state.index) else {
+    let Some((steno, words, focus_word)) = step_suggestion(state) else {
         return;
     };
-    state.steno = TextInput::new(flexao.steno.clone());
-    state.translation = TextInput::new(flexao.words.first().cloned().unwrap_or_default());
-    state.word_candidates = flexao.words.clone();
+    state.steno = TextInput::new(steno);
+    state.translation = TextInput::new(words.first().cloned().unwrap_or_default());
     state.word_index = 0;
-    if state.word_candidates.len() > 1 {
+    if focus_word || words.len() > 1 {
         state.focused = AddField::Translation;
+    }
+    state.word_candidates = words;
+}
+
+fn step_suggestion(state: &ConjugationState) -> Option<(String, Vec<String>, bool)> {
+    match state.current_step()? {
+        VerbStep::Flexao(flexao) => Some((flexao.steno.clone(), flexao.words.clone(), false)),
+        VerbStep::Substantivacao => Some((add_final_s(&state.raiz_steno), Vec::new(), true)),
+        VerbStep::PluralSubstantivacao => {
+            let accepted = state.decided.last()?.as_ref()?;
+            let steno = pluralize_steno(&accepted.steno).into_iter().next()?;
+            Some((steno, pluralize_word(&accepted.translation), true))
+        }
     }
 }
 
@@ -600,9 +612,11 @@ fn start_conjugation(model: &mut Model, raiz_steno: &str, raiz_word: &str) {
 
 fn advance_conjugation(model: &mut Model, decision: Option<Entry>) {
     let finished = if let AppFlow::ConjugatingVerb(state) = &mut model.flow {
+        let skipped_substantivacao =
+            decision.is_none() && matches!(state.current_step(), Some(VerbStep::Substantivacao));
         state.decided.push(decision);
         state.index += 1;
-        if state.index >= state.flexoes.len() {
+        if state.index >= state.total_steps() || skipped_substantivacao {
             true
         } else {
             load_step(state);
