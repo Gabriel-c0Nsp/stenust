@@ -130,3 +130,12 @@ pub fn add_asterisk(stroke: &str) -> String {
     s.star = true;
     s.render()
 }
+
+pub fn add_final_s(stroke: &str) -> String {
+    let mut s = parse_stroke(stroke);
+    if !s.right.contains(&'S') {
+        s.right.push('S');
+        s.right.sort_by_key(|c| order_index(&RIGHT, *c));
+    }
+    s.render()
+}

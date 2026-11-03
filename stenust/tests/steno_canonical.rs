@@ -1,4 +1,4 @@
-use stenust::domain::steno::{add_asterisk, canonicalize_stroke};
+use stenust::domain::steno::{add_asterisk, add_final_s, canonicalize_stroke};
 
 #[test]
 fn canonical_keeps_a_right_only_stroke() {
@@ -69,4 +69,33 @@ fn canonical_drops_an_internal_space() {
 #[test]
 fn asterisk_drops_whitespace() {
     assert_eq!(add_asterisk(" ABPD"), "A*BPD");
+}
+
+#[test]
+fn final_s_joins_the_right_bank_of_the_root() {
+    assert_eq!(add_final_s("TERBG"), "TERBGS");
+    assert_eq!(add_final_s("RERW"), "RERWS");
+    assert_eq!(add_final_s("-R"), "-RS");
+}
+
+#[test]
+fn final_s_on_a_stroke_without_a_vowel_keeps_the_hyphen() {
+    assert_eq!(add_final_s("SP"), "SP-S");
+}
+
+#[test]
+fn final_s_sits_before_d_and_z_in_canonical_order() {
+    assert_eq!(add_final_s("ABPD"), "ABPSD");
+    assert_eq!(add_final_s("KTEUZ"), "KTEUSZ");
+}
+
+#[test]
+fn final_s_is_idempotent() {
+    assert_eq!(add_final_s("ST-S"), "ST-S");
+    assert_eq!(add_final_s(&add_final_s("TERBG")), "TERBGS");
+}
+
+#[test]
+fn final_s_drops_whitespace() {
+    assert_eq!(add_final_s(" TERBG"), "TERBGS");
 }
