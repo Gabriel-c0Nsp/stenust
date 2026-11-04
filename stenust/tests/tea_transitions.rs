@@ -1,6 +1,8 @@
 use stenust::app::effect::Effect;
 use stenust::app::message::Message;
-use stenust::app::model::{AddEntryState, AddField, AppFlow, Model, RunningState};
+use stenust::app::model::{
+    AddEntryState, AddField, AppFlow, ConjugationState, Model, RunningState, VerbStep,
+};
 use stenust::app::text_input::{EditOp, TextInput};
 use stenust::app::update::update;
 use stenust::domain::conjugation::{ConjugationTable, FlexaoSlot};
@@ -1080,17 +1082,45 @@ fn confirming_a_noun_detects_conflicts_in_the_suggested_plural_on_arrival() {
     );
 }
 
-fn verb_model(table: ConjugationTable) -> Model {
+fn verb_entry(steno: &str, word: &str, table: ConjugationTable) -> Model {
     Model {
         conjugation: table,
         flow: AppFlow::AddingEntry(AddEntryState {
-            steno: TextInput::new("-R"),
-            translation: TextInput::new("reclamo"),
+            steno: TextInput::new(steno),
+            translation: TextInput::new(word),
             category: Some(WordCategory::Verb),
             focused: AddField::Steno,
         }),
         ..Default::default()
     }
+}
+
+fn verb_model(table: ConjugationTable) -> Model {
+    verb_entry("-R", "reclamo", table)
+}
+
+fn type_text(model: Model, text: &str) -> Model {
+    text.chars().fold(model, |m, c| {
+        apply(m, Message::EditInput(EditOp::Insert(c)))
+    })
+}
+
+fn conjugation_state(model: &Model) -> &ConjugationState {
+    match &model.flow {
+        AppFlow::ConjugatingVerb(state) => state,
+        other => panic!("esperado ConjugatingVerb, veio {other:?}"),
+    }
+}
+
+fn at_substantivacao(model: Model) -> Model {
+    let model = apply(model, Message::ConfirmEntry);
+    let model = apply(model, Message::AdvanceConjugacao);
+    apply(model, Message::AdvanceConjugacao)
+}
+
+fn at_plural(word: &str) -> Model {
+    let model = type_text(at_substantivacao(verb_model(two_slot_table())), word);
+    apply(model, Message::AdvanceConjugacao)
 }
 
 fn two_slot_table() -> ConjugationTable {
@@ -1122,6 +1152,7 @@ fn accepting_each_flexao_fills_the_batch_and_reaches_review() {
     let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
     let (m, _) = update(m, Message::AdvanceConjugacao);
     let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::SkipConjugacao);
     assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
     assert_eq!(
         m.pending,
@@ -1137,6 +1168,7 @@ fn skipping_a_flexao_leaves_it_out_of_the_batch() {
     let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
     let (m, _) = update(m, Message::SkipConjugacao);
     let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::SkipConjugacao);
     assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
     assert_eq!(m.pending, vec![Entry::new("-R/*EU", "reclamei")]);
 }
@@ -1217,6 +1249,7 @@ fn re_editing_a_verb_batch_after_skipping_presente_eu_rebuilds_from_the_original
     let (m, _) = update(verb_model(two_slot_table()), Message::ConfirmEntry);
     let (m, _) = update(m, Message::SkipConjugacao);
     let (m, _) = update(m, Message::AdvanceConjugacao);
+    let (m, _) = update(m, Message::SkipConjugacao);
     assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
 
     let m = apply(m, Message::MenuDown);
@@ -1584,4 +1617,211 @@ fn candidate_navigation_wraps_around_at_the_gerundio_step() {
         }
         other => panic!("esperado ConjugatingVerb, veio {other:?}"),
     }
+}
+
+#[test]
+fn the_esteira_ends_at_the_substantivacao_step() {
+    let m = at_substantivacao(verb_model(two_slot_table()));
+    let state = conjugation_state(&m);
+    assert_eq!(state.current_step(), Some(VerbStep::Substantivacao));
+    assert_eq!(state.index, 2);
+    assert_eq!(state.total_steps(), 4);
+    assert_eq!(state.steno.value(), "-RS");
+    assert_eq!(state.translation.value(), "");
+    assert!(state.word_candidates.is_empty());
+    assert_eq!(state.focused, AddField::Translation);
+    assert!(m.conflicts.is_empty());
+}
+
+#[test]
+fn an_empty_word_does_not_accept_the_substantivacao() {
+    let m = at_substantivacao(verb_model(two_slot_table()));
+    let m = apply(m, Message::AdvanceConjugacao);
+    assert_eq!(
+        conjugation_state(&m).current_step(),
+        Some(VerbStep::Substantivacao)
+    );
+    assert!(m.pending.is_empty());
+}
+
+#[test]
+fn a_mapped_substantivacao_steno_conflicts_on_arrival() {
+    let mut m = verb_model(two_slot_table());
+    m.dictionary.insert("-RS", "reclame");
+    let m = at_substantivacao(m);
+    assert_eq!(m.conflicts.len(), 1);
+    assert_eq!(m.conflicts[0].steno, "-RS");
+    assert_eq!(m.conflicts[0].existing_translation, "reclame");
+}
+
+#[test]
+fn a_root_ending_in_s_conflicts_with_its_presente_eu() {
+    let m = at_substantivacao(verb_entry("ST-S", "estabeleço", two_slot_table()));
+    assert_eq!(conjugation_state(&m).steno.value(), "ST-S");
+    assert_eq!(m.conflicts.len(), 1);
+    assert_eq!(m.conflicts[0].existing_translation, "estabeleço");
+}
+
+#[test]
+fn skipping_the_substantivacao_ends_the_esteira_without_its_plural() {
+    let m = at_substantivacao(verb_model(two_slot_table()));
+    let m = apply(m, Message::SkipConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(
+        m.pending,
+        vec![
+            Entry::new("-R", "reclamo"),
+            Entry::new("-R/*EU", "reclamei")
+        ]
+    );
+}
+
+#[test]
+fn accepting_the_substantivacao_opens_its_plural() {
+    let m = at_plural("reclamação");
+    let state = conjugation_state(&m);
+    assert_eq!(state.current_step(), Some(VerbStep::PluralSubstantivacao));
+    assert_eq!(state.index, 3);
+    assert_eq!(state.steno.value(), "-RSZ");
+    assert_eq!(state.translation.value(), "reclamações");
+    assert_eq!(state.word_candidates, vec!["reclamações"]);
+    assert_eq!(state.focused, AddField::Translation);
+}
+
+#[test]
+fn accepting_the_plural_stages_both_substantivacao_entries() {
+    let m = apply(at_plural("reclamação"), Message::AdvanceConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(
+        m.pending[2..],
+        [
+            Entry::new("-RS", "reclamação"),
+            Entry::new("-RSZ", "reclamações")
+        ]
+    );
+}
+
+#[test]
+fn skipping_the_plural_keeps_the_substantivacao() {
+    let m = apply(at_plural("reclamação"), Message::SkipConjugacao);
+    assert!(matches!(m.flow, AppFlow::ReviewingBatch { .. }));
+    assert_eq!(m.pending.len(), 3);
+    assert_eq!(m.pending.last(), Some(&Entry::new("-RS", "reclamação")));
+}
+
+#[test]
+fn the_plural_follows_an_edited_substantivacao() {
+    let m = at_substantivacao(verb_model(two_slot_table()));
+    let m = apply(m, Message::ToggleField);
+    let m = apply(m, Message::EditInput(EditOp::Backspace));
+    let m = type_text(m, "BS");
+    let m = apply(m, Message::ToggleField);
+    let m = type_text(m, "cidadão");
+    let m = apply(m, Message::AdvanceConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.steno.value(), "-RBSZ");
+    assert_eq!(
+        state.word_candidates,
+        vec!["cidadões", "cidadãos", "cidadães"]
+    );
+}
+
+#[test]
+fn re_editing_a_verb_batch_reaches_the_substantivacao_again() {
+    let m = apply(
+        at_substantivacao(verb_model(two_slot_table())),
+        Message::SkipConjugacao,
+    );
+    let m = apply(m, Message::MenuDown);
+    let m = apply(m, Message::MenuActivate);
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::AdvanceConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.current_step(), Some(VerbStep::Substantivacao));
+    assert_eq!(state.steno.value(), "-RS");
+}
+
+#[test]
+fn a_verb_without_enabled_flexoes_has_no_esteira() {
+    let m = apply(
+        verb_model(ConjugationTable { slots: vec![] }),
+        Message::ConfirmEntry,
+    );
+    assert!(matches!(m.flow, AppFlow::AddMenu { .. }));
+}
+
+#[test]
+fn spaces_around_a_typed_word_are_dropped_when_accepting() {
+    let m = at_plural(" reclamação ");
+    assert_eq!(conjugation_state(&m).translation.value(), "reclamações");
+    let m = apply(m, Message::AdvanceConjugacao);
+    assert_eq!(m.pending[2], Entry::new("-RS", "reclamação"));
+}
+
+#[test]
+fn a_mapped_plural_steno_conflicts_on_arrival() {
+    let mut m = verb_model(two_slot_table());
+    m.dictionary.insert("-RSZ", "reclames");
+    let m = type_text(at_substantivacao(m), "reclamação");
+    let m = apply(m, Message::AdvanceConjugacao);
+    assert_eq!(m.conflicts.len(), 1);
+    assert_eq!(m.conflicts[0].steno, "-RSZ");
+}
+
+#[test]
+fn aborting_at_the_plural_discards_the_whole_batch() {
+    let m = apply(at_plural("reclamação"), Message::Cancel);
+    assert!(matches!(m.flow, AppFlow::AddMenu { .. }));
+    assert!(m.pending.is_empty());
+}
+
+#[test]
+fn going_back_from_the_plural_restores_the_typed_substantivacao() {
+    let m = apply(at_plural("reclamação"), Message::PreviousConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.current_step(), Some(VerbStep::Substantivacao));
+    assert_eq!(state.steno.value(), "-RS");
+    assert_eq!(state.translation.value(), "reclamação");
+    assert_eq!(state.decided.len(), 2);
+}
+
+#[test]
+fn going_back_restores_an_edited_flexao() {
+    let m = apply(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let m = apply(m, Message::ToggleField);
+    let m = type_text(m, "x");
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::PreviousConjugacao);
+    assert_eq!(conjugation_state(&m).translation.value(), "reclamox");
+}
+
+#[test]
+fn going_back_to_a_skipped_flexao_shows_its_suggestion() {
+    let m = apply(verb_model(two_slot_table()), Message::ConfirmEntry);
+    let m = apply(m, Message::SkipConjugacao);
+    let m = apply(m, Message::PreviousConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.steno.value(), "-R");
+    assert_eq!(state.translation.value(), "reclamo");
+}
+
+#[test]
+fn going_back_to_an_accepted_candidate_points_at_it() {
+    let m = apply(verb_model(gerundio_table()), Message::ConfirmEntry);
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::NextSuggestion);
+    let m = apply(m, Message::AdvanceConjugacao);
+    let m = apply(m, Message::PreviousConjugacao);
+    let state = conjugation_state(&m);
+    assert_eq!(state.translation.value(), "reclamendo");
+    assert_eq!(state.word_index, 1);
+    assert_eq!(state.word_candidates.len(), 3);
+}
+
+#[test]
+fn a_typed_word_with_spaces_does_not_conflict_with_its_own_mapping() {
+    let mut m = verb_model(two_slot_table());
+    m.dictionary.insert("-RS", "reclamação");
+    let m = type_text(at_substantivacao(m), " reclamação ");
+    assert!(m.conflicts.is_empty(), "conflicts = {:?}", m.conflicts);
 }

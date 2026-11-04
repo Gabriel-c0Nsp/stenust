@@ -3,7 +3,7 @@ use ratatui::layout::{Constraint, Layout};
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
-use crate::app::model::{AddField, AppFlow, Model};
+use crate::app::model::{AddField, AppFlow, ConjugationState, Model, VerbStep};
 use crate::ui::theme::Theme;
 use crate::ui::widgets::suggestion_column::SuggestionColumn;
 use crate::ui::widgets::text_input::{InputVisual, TextInput, cursor_position};
@@ -44,18 +44,8 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
 
     frame.render_widget(TitleBanner::new(theme), title_area);
 
-    let total = state.flexoes.len();
-    let pos = (state.index + 1).min(total);
-    let nome = state
-        .flexoes
-        .get(state.index)
-        .map(|flexao| flexao.slot.as_str())
-        .unwrap_or("");
     frame.render_widget(
-        Paragraph::new(Line::styled(
-            format!("Flexão {pos}/{total}: {nome}"),
-            theme.description,
-        )),
+        Paragraph::new(Line::styled(step_label(state), theme.description)),
         label_area,
     );
 
@@ -130,4 +120,17 @@ pub fn render(model: &Model, theme: &Theme, frame: &mut Frame) {
         AddField::Translation => cursor_position(word_area, &state.translation),
     };
     frame.set_cursor_position((cx, cy));
+}
+
+fn step_label(state: &ConjugationState) -> String {
+    let total = state.total_steps();
+    let pos = (state.index + 1).min(total);
+    match state.current_step() {
+        Some(VerbStep::Flexao(flexao)) => format!("Flexão {pos}/{total}: {}", flexao.slot),
+        Some(VerbStep::Substantivacao) => format!("Substantivação {pos}/{total}"),
+        Some(VerbStep::PluralSubstantivacao) => {
+            format!("Plural da substantivação {pos}/{total}")
+        }
+        None => String::new(),
+    }
 }
