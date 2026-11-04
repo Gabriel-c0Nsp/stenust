@@ -3,11 +3,14 @@ use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
 use crate::domain::conjugation::{ConjugationError, ConjugationTable, FlexaoSlot};
+use crate::domain::steno::StenoForm;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Config {
     #[serde(default)]
     pub dictionary: String,
+    #[serde(default)]
+    pub busca_forma_reduzida: bool,
     #[serde(default)]
     pub conjugacao: ConjugacaoConfig,
 }
@@ -84,6 +87,14 @@ impl Config {
             return Ok(Self::default());
         }
         Self::parse(&std::fs::read_to_string(path)?)
+    }
+
+    pub fn search_steno_form(&self) -> StenoForm {
+        if self.busca_forma_reduzida {
+            StenoForm::Reduced
+        } else {
+            StenoForm::Canonical
+        }
     }
 
     pub fn load() -> Result<Self> {
