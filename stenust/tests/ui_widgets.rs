@@ -10,6 +10,7 @@ use stenust::app::update::update;
 use stenust::domain::conflict::detect_conflict;
 use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::WordCategory;
+use stenust::domain::steno::StenoForm;
 use stenust::ui::theme::Theme;
 use stenust::ui::widgets::footer::Footer;
 use stenust::ui::widgets::menu::{Menu, MenuItem};
@@ -590,6 +591,7 @@ fn render_result_list(
     dictionary: &Dictionary,
     results: &[usize],
     scroll: usize,
+    form: StenoForm,
     width: u16,
     height: u16,
 ) -> Vec<String> {
@@ -600,7 +602,7 @@ fn render_result_list(
         .draw(|f| {
             f.render_widget(
                 stenust::ui::widgets::result_list::ResultList::new(
-                    dictionary, results, scroll, &theme,
+                    dictionary, results, scroll, form, &theme,
                 ),
                 f.area(),
             );
@@ -623,7 +625,7 @@ fn render_result_list(
 fn result_list_renders_entries_in_json_style_without_a_trailing_comma() {
     let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
 
-    let rows = render_result_list(&dictionary, &[0, 1], 0, 40, 2);
+    let rows = render_result_list(&dictionary, &[0, 1], 0, StenoForm::Canonical, 40, 2);
 
     assert!(rows[0].contains(r#""KAT": "gato""#), "rows = {rows:?}");
     assert!(rows[0].ends_with(r#""gato""#), "rows = {rows:?}");
@@ -634,7 +636,7 @@ fn result_list_renders_entries_in_json_style_without_a_trailing_comma() {
 fn result_list_numbers_rows_from_the_second_file_line() {
     let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
 
-    let rows = render_result_list(&dictionary, &[0, 1], 0, 40, 2);
+    let rows = render_result_list(&dictionary, &[0, 1], 0, StenoForm::Canonical, 40, 2);
 
     assert!(rows[0].trim_start().starts_with("2 "), "rows = {rows:?}");
     assert!(rows[1].trim_start().starts_with("3 "), "rows = {rows:?}");
@@ -644,7 +646,7 @@ fn result_list_numbers_rows_from_the_second_file_line() {
 fn result_list_skips_the_scrolled_rows() {
     let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos")]);
 
-    let rows = render_result_list(&dictionary, &[0, 1], 1, 40, 2);
+    let rows = render_result_list(&dictionary, &[0, 1], 1, StenoForm::Canonical, 40, 2);
 
     assert!(rows[0].contains(r#""KATS""#), "rows = {rows:?}");
     assert!(rows[1].is_empty(), "rows = {rows:?}");
@@ -654,7 +656,7 @@ fn result_list_skips_the_scrolled_rows() {
 fn result_list_renders_only_the_filtered_indices() {
     let dictionary = Dictionary::from_pairs([("KAT", "gato"), ("KATS", "gatos"), ("KAU", "cao")]);
 
-    let rows = render_result_list(&dictionary, &[2], 0, 40, 2);
+    let rows = render_result_list(&dictionary, &[2], 0, StenoForm::Canonical, 40, 2);
 
     assert!(rows[0].contains(r#""KAU": "cao""#), "rows = {rows:?}");
     assert!(rows[0].trim_start().starts_with("4 "), "rows = {rows:?}");
@@ -664,7 +666,7 @@ fn result_list_renders_only_the_filtered_indices() {
 fn result_list_escapes_quotes_inside_the_value() {
     let dictionary = Dictionary::from_pairs([("KWOT", "\"cita\"")]);
 
-    let rows = render_result_list(&dictionary, &[0], 0, 40, 1);
+    let rows = render_result_list(&dictionary, &[0], 0, StenoForm::Canonical, 40, 1);
 
     assert!(rows[0].contains(r#""\"cita\"""#), "rows = {rows:?}");
 }
@@ -673,7 +675,7 @@ fn result_list_escapes_quotes_inside_the_value() {
 fn result_list_reports_an_empty_result_set() {
     let dictionary = Dictionary::from_pairs([("KAT", "gato")]);
 
-    let rows = render_result_list(&dictionary, &[], 0, 40, 1);
+    let rows = render_result_list(&dictionary, &[], 0, StenoForm::Canonical, 40, 1);
 
     assert_eq!(rows[0], "nenhum resultado");
 }
@@ -1305,4 +1307,62 @@ fn enter_through_the_default_flexoes_lands_on_the_substantivacao_screen() {
         "screen = {screen:?}"
     );
     assert!(screen.contains("-RS"), "screen = {screen:?}");
+}
+
+#[test]
+fn result_list_shows_the_stored_steno_in_the_canonical_form() {
+    let dictionary = Dictionary::from_pairs([("PRABGS", "paramos")]);
+    let rows = render_result_list(&dictionary, &[0], 0, StenoForm::Canonical, 40, 1);
+    assert!(
+        rows[0].contains(r#""PRABGS": "paramos""#),
+        "rows = {rows:?}"
+    );
+}
+
+#[test]
+fn result_list_shows_the_reduced_steno_in_the_reduced_form() {
+    let dictionary = Dictionary::from_pairs([("PRABGS", "paramos")]);
+    let rows = render_result_list(&dictionary, &[0], 0, StenoForm::Reduced, 40, 1);
+    assert!(rows[0].contains(r#""PRAMS": "paramos""#), "rows = {rows:?}");
+}
+
+fn searching_paramos(form: StenoForm) -> Model {
+    Model {
+        dictionary: Dictionary::from_pairs([("PRABGS", "paramos")]),
+        flow: AppFlow::Searching(SearchState {
+            results: vec![0],
+            ..Default::default()
+        }),
+        steno_form: form,
+        ..Model::default()
+    }
+}
+
+#[test]
+fn search_hint_says_the_reduced_form_is_off() {
+    let dump = dump_screen(&searching_paramos(StenoForm::Canonical), &Theme::default());
+    assert!(
+        dump.contains("Voltar: <Esc>   Rolar: <setas>   Forma reduzida: <Tab> (desligada)"),
+        "{dump}"
+    );
+    assert!(dump.contains(r#""PRABGS": "paramos""#), "{dump}");
+}
+
+#[test]
+fn search_hint_says_the_reduced_form_is_on() {
+    let dump = dump_screen(&searching_paramos(StenoForm::Reduced), &Theme::default());
+    assert!(
+        dump.contains("Voltar: <Esc>   Rolar: <setas>   Forma reduzida: <Tab> (ligada)"),
+        "{dump}"
+    );
+    assert!(dump.contains(r#""PRAMS": "paramos""#), "{dump}");
+}
+
+#[test]
+fn search_screen_renders_in_a_narrow_terminal() {
+    let model = searching_paramos(StenoForm::Reduced);
+    let mut terminal = Terminal::new(TestBackend::new(40, 10)).unwrap();
+    terminal
+        .draw(|f| stenust::ui::screens::search::render(&model, &Theme::default(), f))
+        .unwrap();
 }
