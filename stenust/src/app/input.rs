@@ -61,6 +61,7 @@ fn map_add_entry_key(key: KeyEvent) -> Option<Message> {
 fn map_search_key(key: KeyEvent) -> Option<Message> {
     match key.code {
         KeyCode::Esc => Some(Message::Cancel),
+        KeyCode::Tab => Some(Message::ToggleStenoForm),
         KeyCode::Up => Some(Message::ScrollUp),
         KeyCode::Down => Some(Message::ScrollDown),
         KeyCode::PageUp => Some(Message::ScrollPageUp),

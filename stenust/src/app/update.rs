@@ -87,6 +87,12 @@ pub fn update(mut model: Model, message: Message) -> (Model, Option<Effect>) {
             model.flow = AppFlow::Searching(SearchState::default());
             recompute_search(&mut model, true);
         }
+        Message::ToggleStenoForm => {
+            if matches!(model.flow, AppFlow::Searching(_)) {
+                model.steno_form = model.steno_form.toggled();
+                recompute_search(&mut model, true);
+            }
+        }
         Message::InputSteno(value) => {
             if let AppFlow::AddingEntry(state) = &mut model.flow {
                 state.steno = TextInput::new(value);
