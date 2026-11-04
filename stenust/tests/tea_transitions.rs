@@ -8,6 +8,7 @@ use stenust::app::update::update;
 use stenust::domain::conjugation::{ConjugationTable, FlexaoSlot};
 use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::{Entry, WordCategory};
+use stenust::domain::steno::StenoForm;
 
 fn apply(model: Model, message: Message) -> Model {
     update(model, message).0
@@ -1824,4 +1825,18 @@ fn a_typed_word_with_spaces_does_not_conflict_with_its_own_mapping() {
     m.dictionary.insert("-RS", "reclamação");
     let m = type_text(at_substantivacao(m), " reclamação ");
     assert!(m.conflicts.is_empty(), "conflicts = {:?}", m.conflicts);
+}
+
+#[test]
+fn search_filters_in_the_models_steno_form() {
+    let model = Model {
+        dictionary: Dictionary::from_pairs([("KEU", "que"), ("KAT", "gato")]),
+        steno_form: StenoForm::Reduced,
+        ..Model::default()
+    };
+    let model = apply(model, Message::StartSearch);
+    let model = apply(model, Message::EditInput(EditOp::Insert('K')));
+    let model = apply(model, Message::EditInput(EditOp::Insert('I')));
+
+    assert_eq!(searching_state(&model).results, vec![0]);
 }

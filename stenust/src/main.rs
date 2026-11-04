@@ -40,6 +40,7 @@ fn main() -> Result<()> {
     let model = Model {
         dictionary: Dictionary::open(&path)?,
         conjugation,
+        steno_form: config.search_steno_form(),
         ..Default::default()
     };
 

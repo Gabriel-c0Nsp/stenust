@@ -540,7 +540,9 @@ fn recompute_conflicts(model: &mut Model) {
 
 fn recompute_search(model: &mut Model, reset_scroll: bool) {
     let results = match &model.flow {
-        AppFlow::Searching(state) => search(&model.dictionary, state.query.value()),
+        AppFlow::Searching(state) => {
+            search(&model.dictionary, state.query.value(), model.steno_form)
+        }
         _ => return,
     };
     if let AppFlow::Searching(state) = &mut model.flow {
