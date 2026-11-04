@@ -168,7 +168,7 @@ fn reduce_stroke(stroke: &str) -> String {
         return stroke.to_string();
     }
     let parsed = parse_stroke(stroke);
-    if !parsed.has_valid_banks() {
+    if !parsed.has_valid_banks() || parsed.render() != stroke {
         return stroke.to_string();
     }
     join_banks(

@@ -143,3 +143,17 @@ fn leaves_strokes_outside_the_layout_untouched() {
         ("KKEU", "KKEU"),
     ]);
 }
+
+#[test]
+fn leaves_strokes_out_of_canonical_order_untouched() {
+    assert_reduces(&[
+        ("TPS", "TPS"),
+        ("KTS", "KTS"),
+        ("TKA", "TKA"),
+        ("KUE", "KUE"),
+        ("KEEU", "KEEU"),
+        ("K**EU", "K**EU"),
+        ("KA-A", "KA-A"),
+        ("-", "-"),
+    ]);
+}
