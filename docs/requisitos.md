@@ -81,8 +81,11 @@ A ferramenta abrange:
 
 | ID | Requisito |
 |---|---|
-| RF-04.1 | O sistema deve apresentar o esteno em sua forma canônica e em sua forma reduzida simultaneamente (ex.: substituição de `EU` por `I` conforme convenção adotada). |
+| RF-04.1 | O sistema deve exibir o esteno na forma canônica ou na forma reduzida (ex.: substituição de `EU` por `I` conforme convenção adotada), uma forma por vez. As duas formas não aparecem juntas, porque a TUI pode rodar em janelas de terminal pequenas. |
 | RF-04.2 | O sistema deve sugerir estenos para novas palavras com base em algoritmos de sugestão e/ou integração com modelos de linguagem (LLMs). |
+| RF-04.3 | A forma de exibição padrão deve ser definida no arquivo de configuração. Quando a opção estiver ausente, o sistema exibe a forma canônica. |
+| RF-04.4 | A tela de busca deve oferecer um seletor que alterna entre a forma canônica e a reduzida. A escolha vale só para a execução corrente e não é gravada na configuração: ao iniciar, o sistema volta à forma padrão configurada. |
+| RF-04.5 | A forma reduzida existe apenas para exibição. O dicionário sempre grava e lê o esteno na forma canônica. |
 
 ---
 
@@ -140,6 +143,7 @@ A aplicação adota a **The Elm Architecture (TEA)**, modelando o sistema como u
 |---|---|
 | **Esteno** | Sequência de teclas que representa uma palavra ou sílaba no sistema de estenotipia |
 | **Flexão verbal** | Variação morfológica de um verbo (tempo, modo, pessoa, número) |
+| **Forma reduzida** | Forma de exibição do esteno que simplifica convenções da forma canônica (ex.: `KEU` exibido como `KI`). Não é gravada no dicionário |
 | **Palavra substantivada** | Forma nominal derivada de um verbo, escrita com o radical do verbo acrescido do `-S` final (ex.: `OIF/AR` = oficiar, `OIFS` = ofício). O plural termina em `-SZ` (`OIFSZ` = ofícios) |
 | **Conflito** | Situação em que um esteno já está mapeado para uma palavra diferente no dicionário |
 | **TUI** | *Text User Interface* — interface gráfica operada em terminal |
