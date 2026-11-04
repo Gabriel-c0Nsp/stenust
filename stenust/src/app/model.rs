@@ -3,6 +3,7 @@ use crate::domain::conflict::Conflict;
 use crate::domain::conjugation::{ConjugationTable, Flexao};
 use crate::domain::dictionary::Dictionary;
 use crate::domain::entry::{Entry, WordCategory};
+use crate::domain::steno::StenoForm;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum RunningState {
@@ -122,4 +123,5 @@ pub struct Model {
     pub conflicts: Vec<Conflict>,
     pub pending: Vec<Entry>,
     pub conjugation: ConjugationTable,
+    pub steno_form: StenoForm,
 }

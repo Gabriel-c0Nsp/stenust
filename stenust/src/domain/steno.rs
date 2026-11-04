@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Steno {
     raw: String,
@@ -13,7 +15,30 @@ impl Steno {
     }
 
     pub fn reduced(&self) -> String {
-        todo!("RF-04.1: derive the reduced steno form (EU -> I)")
+        reduce(&self.raw)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StenoForm {
+    #[default]
+    Canonical,
+    Reduced,
+}
+
+impl StenoForm {
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Canonical => Self::Reduced,
+            Self::Reduced => Self::Canonical,
+        }
+    }
+
+    pub fn display(self, steno: &str) -> Cow<'_, str> {
+        match self {
+            Self::Canonical => Cow::Borrowed(steno),
+            Self::Reduced => Cow::Owned(reduce(steno)),
+        }
     }
 }
 
@@ -23,6 +48,28 @@ pub fn strip_whitespace(stroke: &str) -> String {
 
 const LEFT: [char; 7] = ['S', 'K', 'T', 'F', 'P', 'L', 'R'];
 const RIGHT: [char; 10] = ['R', 'W', 'B', 'P', 'G', 'H', 'T', 'S', 'D', 'Z'];
+const LAYOUT_CHARS: &str = "SKTFPLRAO*EUWBGHDZ-";
+
+const LEFT_CHORDS: [(&str, char); 9] = [
+    ("FPLR", 'J'),
+    ("KTFP", 'G'),
+    ("SLR", 'X'),
+    ("KT", 'D'),
+    ("TP", 'B'),
+    ("FP", 'M'),
+    ("LR", 'N'),
+    ("TF", 'V'),
+    ("SK", 'C'),
+];
+const RIGHT_CHORDS: [(&str, char); 7] = [
+    ("RWBP", 'X'),
+    ("BPGH", 'J'),
+    ("BP", 'N'),
+    ("BG", 'M'),
+    ("GH", 'L'),
+    ("PH", 'K'),
+    ("W", 'F'),
+];
 
 #[derive(Default)]
 struct Stroke {
@@ -48,32 +95,95 @@ impl Stroke {
     }
 
     fn render(&self) -> String {
-        let mut out = String::new();
-        out.extend(self.left.iter());
-        if self.a {
-            out.push('A');
-        }
-        if self.o {
-            out.push('O');
-        }
-        if self.star {
-            out.push('*');
-        }
-        if self.e {
-            out.push('E');
-        }
-        if self.u {
-            out.push('U');
-        }
-        let mid = self.a || self.o || self.star || self.e || self.u;
-        if !self.right.is_empty() {
-            if !mid {
-                out.push('-');
-            }
-            out.extend(self.right.iter());
-        }
-        out
+        let left: String = self.left.iter().collect();
+        let right: String = self.right.iter().collect();
+        join_banks(&left, &self.vowels(), &right)
     }
+
+    fn vowels(&self) -> String {
+        [
+            (self.a, 'A'),
+            (self.o, 'O'),
+            (self.star, '*'),
+            (self.e, 'E'),
+            (self.u, 'U'),
+        ]
+        .iter()
+        .filter(|(pressed, _)| *pressed)
+        .map(|(_, key)| key)
+        .collect()
+    }
+
+    fn reduced_vowels(&self) -> String {
+        if self.star {
+            return self.vowels().replace("EU", "I");
+        }
+        match (self.a, self.o, self.e, self.u) {
+            (true, true, true, true) => "UI".to_string(),
+            (true, true, true, false) => "EI".to_string(),
+            (true, false, true, true) => "AI".to_string(),
+            (false, true, true, true) => "OI".to_string(),
+            (false, false, true, true) => "I".to_string(),
+            _ => self.vowels(),
+        }
+    }
+
+    fn has_valid_banks(&self) -> bool {
+        is_valid_bank(&self.left, &LEFT) && is_valid_bank(&self.right, &RIGHT)
+    }
+}
+
+fn join_banks(left: &str, vowels: &str, right: &str) -> String {
+    let boundary = if vowels.is_empty() && !right.is_empty() {
+        "-"
+    } else {
+        ""
+    };
+    format!("{left}{vowels}{boundary}{right}")
+}
+
+fn is_valid_bank(keys: &[char], bank: &[char]) -> bool {
+    keys.iter()
+        .enumerate()
+        .all(|(i, key)| bank.contains(key) && !keys[..i].contains(key))
+}
+
+fn reduce_bank(keys: &[char], bank: &[char], chords: &[(&str, char)]) -> String {
+    let mut free = keys.to_vec();
+    let mut placed = Vec::new();
+    for (chord, letter) in chords {
+        if chord.chars().all(|key| free.contains(&key)) {
+            free.retain(|key| !chord.contains(*key));
+            let position = chord.chars().map(|key| order_index(bank, key)).min();
+            placed.push((position.unwrap_or(usize::MAX), *letter));
+        }
+    }
+    placed.extend(free.iter().map(|key| (order_index(bank, *key), *key)));
+    placed.sort_by_key(|(index, _)| *index);
+    placed.into_iter().map(|(_, key)| key).collect()
+}
+
+fn reduce_stroke(stroke: &str) -> String {
+    if !stroke.chars().all(|c| LAYOUT_CHARS.contains(c)) {
+        return stroke.to_string();
+    }
+    let parsed = parse_stroke(stroke);
+    if !parsed.has_valid_banks() || parsed.render() != stroke {
+        return stroke.to_string();
+    }
+    join_banks(
+        &reduce_bank(&parsed.left, &LEFT, &LEFT_CHORDS),
+        &parsed.reduced_vowels(),
+        &reduce_bank(&parsed.right, &RIGHT, &RIGHT_CHORDS),
+    )
+}
+
+pub fn reduce(steno: &str) -> String {
+    steno
+        .split('/')
+        .map(reduce_stroke)
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 fn is_mid(c: char) -> bool {

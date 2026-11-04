@@ -436,3 +436,12 @@ fn ctrl_up_and_down_walk_the_candidates_in_the_conjugation_esteira() {
         Some(Message::PreviousSuggestion)
     );
 }
+
+#[test]
+fn tab_toggles_the_steno_form_in_search() {
+    let model = searching_model();
+    assert_eq!(
+        map_key(&model, key(KeyCode::Tab)),
+        Some(Message::ToggleStenoForm)
+    );
+}

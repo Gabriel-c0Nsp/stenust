@@ -1,5 +1,9 @@
 dictionary = "~/dicionario.json"
 
+# Forma do esteno na busca: true abre na forma reduzida (KEU exibido como KI),
+# false ou ausente abre na forma canônica. <Tab> alterna durante a execução.
+busca_forma_reduzida = false
+
 [[conjugacao.flexao]]
 habilitado = true
 nome = "presente_eu"

@@ -1,5 +1,6 @@
 use crate::domain::dictionary::Dictionary;
 use crate::domain::entry::Entry;
+use crate::domain::steno::StenoForm;
 
 fn fold_char(c: char) -> char {
     match c {
@@ -48,12 +49,14 @@ pub fn search_by_translation<'a>(dictionary: &'a Dictionary, query: &str) -> Vec
         .collect()
 }
 
-pub fn search(dictionary: &Dictionary, query: &str) -> Vec<usize> {
+pub fn search(dictionary: &Dictionary, query: &str, form: StenoForm) -> Vec<usize> {
     dictionary
         .entries()
         .iter()
         .enumerate()
-        .filter(|(_, entry)| matches(&entry.steno, query) || matches(&entry.translation, query))
+        .filter(|(_, entry)| {
+            matches(&form.display(&entry.steno), query) || matches(&entry.translation, query)
+        })
         .map(|(index, _)| index)
         .collect()
 }

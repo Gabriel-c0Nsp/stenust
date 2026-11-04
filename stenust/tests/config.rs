@@ -1,5 +1,6 @@
 use stenust::config::{Config, resolve_conjugation_table, resolve_dictionary_path};
 use stenust::domain::conjugation::{ConjugationError, ConjugationTable};
+use stenust::domain::steno::StenoForm;
 
 #[test]
 fn parses_a_configured_dictionary_path() {
@@ -231,4 +232,28 @@ esteno = "{raiz}/*D"
         resolve_conjugation_table(&config),
         Err(ConjugationError::MissingRoot("x".to_string()))
     );
+}
+
+#[test]
+fn search_opens_canonical_when_the_reduced_form_key_is_absent() {
+    let config = Config::parse("").unwrap();
+    assert!(!config.busca_forma_reduzida);
+    assert_eq!(config.search_steno_form(), StenoForm::Canonical);
+}
+
+#[test]
+fn search_opens_reduced_when_configured() {
+    let config = Config::parse("busca_forma_reduzida = true").unwrap();
+    assert_eq!(config.search_steno_form(), StenoForm::Reduced);
+}
+
+#[test]
+fn explicit_false_keeps_the_canonical_form() {
+    let config = Config::parse("busca_forma_reduzida = false").unwrap();
+    assert_eq!(config.search_steno_form(), StenoForm::Canonical);
+}
+
+#[test]
+fn rejects_a_non_boolean_reduced_form_value() {
+    assert!(Config::parse("busca_forma_reduzida = \"sim\"").is_err());
 }

@@ -26,6 +26,7 @@ pub enum Message {
     NextSuggestion,
     ConfirmEntry,
     StartSearch,
+    ToggleStenoForm,
     ScrollUp,
     ScrollDown,
     ScrollPageUp,

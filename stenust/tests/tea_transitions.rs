@@ -8,6 +8,7 @@ use stenust::app::update::update;
 use stenust::domain::conjugation::{ConjugationTable, FlexaoSlot};
 use stenust::domain::dictionary::Dictionary;
 use stenust::domain::entry::{Entry, WordCategory};
+use stenust::domain::steno::StenoForm;
 
 fn apply(model: Model, message: Message) -> Model {
     update(model, message).0
@@ -1824,4 +1825,79 @@ fn a_typed_word_with_spaces_does_not_conflict_with_its_own_mapping() {
     m.dictionary.insert("-RS", "reclamação");
     let m = type_text(at_substantivacao(m), " reclamação ");
     assert!(m.conflicts.is_empty(), "conflicts = {:?}", m.conflicts);
+}
+
+#[test]
+fn search_filters_in_the_models_steno_form() {
+    let model = Model {
+        dictionary: Dictionary::from_pairs([("KEU", "que"), ("KAT", "gato")]),
+        steno_form: StenoForm::Reduced,
+        ..Model::default()
+    };
+    let model = apply(model, Message::StartSearch);
+    let model = apply(model, Message::EditInput(EditOp::Insert('K')));
+    let model = apply(model, Message::EditInput(EditOp::Insert('I')));
+
+    assert_eq!(searching_state(&model).results, vec![0]);
+}
+
+fn toggle_model() -> Model {
+    Model {
+        dictionary: Dictionary::from_pairs([("KEU", "que"), ("KAT", "gato")]),
+        ..Model::default()
+    }
+}
+
+#[test]
+fn toggle_switches_the_steno_form_in_search() {
+    let model = apply(toggle_model(), Message::StartSearch);
+    let model = apply(model, Message::ToggleStenoForm);
+    assert_eq!(model.steno_form, StenoForm::Reduced);
+    let model = apply(model, Message::ToggleStenoForm);
+    assert_eq!(model.steno_form, StenoForm::Canonical);
+}
+
+#[test]
+fn toggling_recomputes_the_results_for_the_current_query() {
+    let model = apply(toggle_model(), Message::StartSearch);
+    let model = apply(model, Message::EditInput(EditOp::Insert('K')));
+    let model = apply(model, Message::EditInput(EditOp::Insert('I')));
+    assert!(searching_state(&model).results.is_empty());
+
+    let model = apply(model, Message::ToggleStenoForm);
+    assert_eq!(searching_state(&model).results, vec![0]);
+}
+
+#[test]
+fn toggling_scrolls_back_to_the_top() {
+    let model = apply(toggle_model(), Message::StartSearch);
+    let model = apply(model, Message::ScrollDown);
+    assert_eq!(searching_state(&model).scroll, 1);
+
+    let model = apply(model, Message::ToggleStenoForm);
+    assert_eq!(searching_state(&model).scroll, 0);
+}
+
+#[test]
+fn steno_form_survives_leaving_and_reentering_search() {
+    let model = apply(toggle_model(), Message::StartSearch);
+    let model = apply(model, Message::ToggleStenoForm);
+    let model = apply(model, Message::Cancel);
+    let model = apply(model, Message::StartSearch);
+    assert_eq!(model.steno_form, StenoForm::Reduced);
+}
+
+#[test]
+fn toggling_outside_search_changes_nothing() {
+    let model = apply(toggle_model(), Message::ToggleStenoForm);
+    assert_eq!(model.steno_form, StenoForm::Canonical);
+    assert_eq!(model.flow, AppFlow::Browsing);
+}
+
+#[test]
+fn toggling_never_touches_the_dictionary_or_emits_effects() {
+    let model = apply(toggle_model(), Message::StartSearch);
+    let (model, effect) = update(model, Message::ToggleStenoForm);
+    assert!(effect.is_none());
+    assert_eq!(model.dictionary.entries()[0].steno, "KEU");
 }
