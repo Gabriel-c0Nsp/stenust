@@ -22,17 +22,25 @@ A ferramenta guia a inserção de cada palavra. Ela sugere flexões verbais, fem
 
 ## Instalação
 
-O crate fica no subdiretório `stenust/` do repositório.
+### Pelo crates.io
 
-### Pelo Cargo, direto do GitHub
+```bash
+cargo install stenust
+```
+
+O Cargo instala o binário `stenust` em `~/.cargo/bin` (no Windows, `%USERPROFILE%\.cargo\bin`). O `rustup` já coloca essa pasta no `PATH`. Para atualizar, rode o mesmo comando de novo.
+
+### Direto do GitHub
+
+Instala a versão mais recente da branch `main`, que pode estar à frente da última versão publicada:
 
 ```bash
 cargo install --git https://github.com/Gabriel-c0Nsp/stenust
 ```
 
-O Cargo instala o binário `stenust` em `~/.cargo/bin` (no Windows, `%USERPROFILE%\.cargo\bin`). O `rustup` já coloca essa pasta no `PATH`.
-
 ### A partir do código-fonte
+
+O crate fica no subdiretório `stenust/` do repositório.
 
 ```bash
 git clone https://github.com/Gabriel-c0Nsp/stenust.git
@@ -132,7 +140,7 @@ No macOS, o sistema usa `Ctrl+←` e `Ctrl+→` para trocar de mesa (Mission Con
 
 O arquivo é opcional, e o Stenust não o cria. Para usá-lo, crie a pasta `stenust` e o arquivo `config.toml` nesse caminho. Sem o arquivo, valem os valores padrão descritos abaixo.
 
-O arquivo [`stenust/config.example.toml`](stenust/config.example.toml) traz um exemplo completo, com a tabela padrão de flexões.
+O arquivo [`stenust/config.example.toml`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/stenust/config.example.toml) traz um exemplo completo, com a tabela padrão de flexões.
 
 ### Chaves
 
@@ -204,7 +212,7 @@ O dicionário é um objeto JSON no formato do Plover, que mapeia cada esteno par
 
 ## Status dos requisitos
 
-O documento completo está em [`docs/requisitos.md`](docs/requisitos.md). Dos 36 requisitos, 28 estão concluídos, 5 estão parciais e 3 estão pendentes.
+O documento completo está em [`docs/requisitos.md`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/docs/requisitos.md). Dos 36 requisitos, 28 estão concluídos, 5 estão parciais e 3 estão pendentes.
 
 | Grupo | Total | Concluídos | Parciais | Pendentes |
 |---|---|---|---|---|
@@ -269,12 +277,22 @@ cargo fmt                              # formatação
 
 A arquitetura segue The Elm Architecture (TEA), modelada como uma máquina de estados finita. Documentação complementar:
 
-- [`docs/requisitos.md`](docs/requisitos.md): requisitos funcionais e não funcionais.
-- [`docs/architecture.md`](docs/architecture.md): camadas, fluxo de dados e estratégia de testes.
-- [`docs/layout_estenografia_brasileira.md`](docs/layout_estenografia_brasileira.md): layout do teclado estenográfico.
-- [`docs/flexoes_verbais.md`](docs/flexoes_verbais.md): conjugação de referência do verbo reclamar.
-- [`docs/anotacoes.md`](docs/anotacoes.md): anotações de estudo da apostila.
+- [`docs/requisitos.md`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/docs/requisitos.md): requisitos funcionais e não funcionais.
+- [`docs/architecture.md`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/docs/architecture.md): camadas, fluxo de dados e estratégia de testes.
+- [`docs/layout_estenografia_brasileira.md`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/docs/layout_estenografia_brasileira.md): layout do teclado estenográfico.
+- [`docs/flexoes_verbais.md`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/docs/flexoes_verbais.md): conjugação de referência do verbo reclamar.
+- [`docs/anotacoes.md`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/docs/anotacoes.md): anotações de estudo da apostila.
+
+### Publicação de versões
+
+Cada versão publicada no crates.io tem uma tag `vX.Y.Z` correspondente no GitHub. Para lançar uma versão:
+
+1. Atualize `version` em `stenust/Cargo.toml`, rode `cargo check` para atualizar o `Cargo.lock` e faça o commit.
+2. Integre na `main` e crie a tag com a mesma versão: `git tag v0.2.0`.
+3. Envie a tag: `git push origin v0.2.0`.
+
+O workflow `release.yml` confere se a tag bate com a versão do `Cargo.toml`, roda os testes, publica no crates.io via Trusted Publishing e cria a release no GitHub com notas geradas a partir dos commits.
 
 ## Licença
 
-Distribuído sob a licença MIT. Veja [`LICENSE`](LICENSE).
+Distribuído sob a licença MIT. Veja [`LICENSE`](https://github.com/Gabriel-c0Nsp/stenust/blob/main/LICENSE).

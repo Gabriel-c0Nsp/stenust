@@ -2,6 +2,13 @@
 name = "stenust"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "TUI para cadastrar palavras em dicionários de estenotipia do Plover, com flexões, conflitos e busca"
+license = "MIT"
+repository = "https://github.com/Gabriel-c0Nsp/stenust"
+readme = "../README.md"
+keywords = ["stenography", "steno", "plover", "tui", "dictionary"]
+categories = ["command-line-utilities", "text-processing"]
 
 [dependencies]
 ratatui = "0.30.0"

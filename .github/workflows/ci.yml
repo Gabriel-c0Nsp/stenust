@@ -48,6 +48,17 @@ jobs:
           workspaces: stenust
       - run: cargo test
 
+  msrv:
+    name: MSRV (1.88)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: stenust
+      - run: cargo check --locked
+
   tdd-progress:
     name: TDD progress (RED suites)
     runs-on: ubuntu-latest
