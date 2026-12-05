@@ -1,6 +1,6 @@
 # Stenust
 
-[![CI](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![CI](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gabriel-c0Nsp/stenust/actions/workflows/ci.yml?query=branch%3Amain)
 
 Stenust é uma ferramenta de terminal (TUI) escrita em Rust para construir e manter dicionários de estenotipia em português.
 
